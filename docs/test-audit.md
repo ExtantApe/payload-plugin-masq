@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-11-28: beside plugins that wrap every auth strategy (K912)
+
+Suite: 159 tests before, 175 after. New file `test/wrapped.test.ts` (16 tests): Masq listed after two plugins that wrap every strategy in `onInit` before Masq's check, one narrowing the user like Hats, one able to sign a user out like MFA. Six hand-made mutations of `src/strategies.ts` (no confirmation call, ignoring the arguments object, ignoring a user answer, no mark from the recheck, no order check, and handing borrowed tokens to every strategy) each fail between 1 and 6 of these tests.
+
+| Promise | Tests |
+| --- | --- |
+| Starts beside the wrappers, masquerade signs in as the target and is read-only | `…starts…`, `…signs a masquerade in as the target…` |
+| The recheck still ends a masquerade through the wrappers, and the wrappers can still sign a target out | `…a demoted masquerader ends it`, `…sign out a target they refuse` |
+| A strategy in front of the recheck gets no borrowed token; your own token is handed over as sent | `…listed before the recheck…` |
+| A wrapper added after start-up is confirmed and the recheck keeps working through it | `…adds after start-up…` |
+| If the recheck stops being reached, or gets a copy of the arguments, after start-up: the masquerade signs in as nobody, own sessions still work, start answers 503, and it recovers when put back | `…stops being reached after start-up…`, `…a copy of the arguments after start-up` |
+| Start-up refuses a wrapper that never calls the recheck (name and fields copied), one that passes a copy of the arguments or new headers, one that answers with a user, one that throws, a missing recheck, a second strategy with its name, and a recheck after Payload's sign-in | `Payload refuses to start > …` (8) |
+
+- **Checked outside the suite.** A throwaway run of the published Hats 0.5.0 and MFA 0.2.1 beside the built Masq, in the order hats, mfa, masq: 0.1.6 refuses to start, this build starts, masquerade is read-only and ends on a demotion. Not added to the repo's dependencies.
+- **Skipped.** More per-request wrapper shapes: the rule that a borrowed token reaches a strategy only after the recheck has finished on the same arguments object covers them, and the two after-start-up tests prove that rule.
+
 ## 2026-11-28: `phase` on `canMasquerade` (K912)
 
 Suite: 149 tests before, 159 after. New file `test/phase.test.ts` (7 tests) with a test auth strategy that marks the signed-in user the way a second sign-in step would; 3 new tests in `test/rsc.test.tsx`. With the recheck and the banner switched back to `'start'`, 5 of the 10 fail.

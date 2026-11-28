@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+Not a security release. A host that runs Masq beside plugins that wrap every auth strategy
+(Hats 0.5.0 and MFA 0.2.1 among them) upgrades Masq; nothing else is required. Masq 0.1.6
+refuses to start next to them with "read-only masquerade could not be put in place on the
+masquerade sign-in check".
+
+- Masq now starts when other plugins wrap its `masq-recheck` strategy in their `onInit`, before
+  Masq's start-up check. Instead of looking for its own function in `payload.authStrategies`,
+  Masq calls the strategy Payload holds and confirms that its recheck runs and that its answer
+  comes back unchanged. It confirms again whenever the strategies change after start-up.
+- Masq wraps each auth strategy so a borrowed token reaches a strategy only after the recheck
+  has finished on that request. Your own tokens are handed over as sent.
+- Masq refuses to start when two strategies are named `masq-recheck`, or when the recheck comes
+  after Payload's own sign-in.
+
+Tested: the full suite (twice), the typecheck, the build and the leak check, on MongoDB. New
+tests in `test/wrapped.test.ts` run Masq after two plugins that wrap every strategy the way
+Hats and MFA do, with masquerade, read-only and the recheck working through them, and refusals
+for the cases above. A throwaway check ran the published Hats 0.5.0 and MFA 0.2.1 beside the
+built Masq in that plugin order: 0.1.6 refused to start, this build started, and a masquerade
+was read-only and ended on a demotion. Not tested: a host app, Hats or MFA with their own
+features in use (switching, a second step), Postgres and SQLite.
+
 ## 0.1.6 (2026-11-28)
 
 Not a security release. Nothing is required of a host. A host that wraps Masq's `masq-recheck`

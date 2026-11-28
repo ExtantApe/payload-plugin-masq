@@ -79,7 +79,7 @@ export const startEndpoint: Endpoint = {
     const opts = masqOptions(req.payload)
     const user = signedIn(req)
     // A borrowed session is handed out only while read-only masquerade is confirmed on everything Payload built.
-    const guards = ensureGuards(req.payload)
+    const guards = await ensureGuards(req.payload)
     if (!guards.ok) {
       req.payload.logger.error({ msg: `payload-plugin-masq: masquerade is unavailable; read-only masquerade is not in place on ${guards.missing.join(', ')}` })
       throw new APIError('Masquerade is unavailable right now. The server log says why.', 503, undefined, true)

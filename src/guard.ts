@@ -1,7 +1,7 @@
 import { APIError, type CollectionBeforeOperationHook, type GlobalBeforeChangeHook, type GlobalBeforeOperationHook, type Payload, type PayloadRequest } from 'payload'
 
-import { recheckStrategy } from './recheck.js'
 import { borrowedBy, isMasquerading } from './state.js'
+import { gateStrategies, missingRecheck, proveRecheck } from './strategies.js'
 import type { ResolvedMasqOptions } from './types.js'
 
 export const READ_ONLY_MESSAGE = 'Masquerade is read-only: nothing can be created, changed or deleted while masquerading.'
@@ -88,9 +88,11 @@ type Hooks = Record<string, unknown[] | undefined>
 
 /**
  * Puts the guards on Payload as it was finally built: every collection and global, including the ones Payload
- * adds itself and the ones other plugins add or rebuild after Masq, plus the jobs access. Safe to run again.
+ * adds itself and the ones other plugins add or rebuild after Masq, plus the jobs access and the auth strategies
+ * (other plugins may have wrapped them). Safe to run again.
  */
 export function installGuards(payload: Payload, opts: ResolvedMasqOptions) {
+  gateStrategies(payload)
   for (const { config } of Object.values(payload.collections ?? {})) {
     const hooks = ((config as { hooks?: Hooks }).hooks ??= {}) as Hooks
     if (opts.readOnly && !UNGUARDED.has(config.slug)) hooks.beforeOperation = withFirst(hooks.beforeOperation, readOnlyGuard)
@@ -120,7 +122,7 @@ export function installGuards(payload: Payload, opts: ResolvedMasqOptions) {
 export function missingGuards(payload: Payload, opts: ResolvedMasqOptions): string[] {
   const missing: string[] = []
   const has = (list: unknown, hook: unknown) => Array.isArray(list) && list.includes(hook)
-  if (!payload.authStrategies?.some((s) => s.authenticate === recheckStrategy.authenticate)) missing.push('the masquerade sign-in check')
+  missing.push(...missingRecheck(payload))
   const collections = Object.values(payload.collections ?? {})
   if (!collections.some(({ config }) => config.slug === opts.collection)) missing.push(`collection "${opts.collection}"`)
   for (const { config } of collections) {
@@ -144,15 +146,17 @@ export function missingGuards(payload: Payload, opts: ResolvedMasqOptions): stri
 }
 
 /**
- * Puts the guards in place if they aren't, checks them, and records the answer in `custom.masq.guarded`. Answers
- * true only when every guard is confirmed; an error on the way is a no.
+ * Puts the guards in place if they aren't, confirms the recheck is reached through the auth strategies, checks
+ * everything, and records the answer in `custom.masq.guarded`. Answers true only when every guard is confirmed; an
+ * error on the way is a no.
  */
-export function ensureGuards(payload: Payload): { ok: boolean; missing: string[] } {
+export async function ensureGuards(payload: Payload): Promise<{ ok: boolean; missing: string[] }> {
   const opts = payload.config?.custom?.masq as ResolvedMasqOptions | undefined
   if (!opts) return { ok: false, missing: ['masquerade options'] }
   let missing: string[]
   try {
     installGuards(payload, opts)
+    await proveRecheck(payload)
     missing = missingGuards(payload, opts)
   } catch (err) {
     missing = [`an error: ${err instanceof Error ? err.message : String(err)}`]

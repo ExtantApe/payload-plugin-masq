@@ -3,6 +3,7 @@ import type { AuthStrategy, AuthStrategyFunctionArgs, Payload, PayloadRequest } 
 import { exactlyTrue, mayMasquerade } from './access.js'
 import { ensureGuards } from './guard.js'
 import { type BorrowedClaim, borrowedClaims, masqOptions, sessionsOn } from './state.js'
+import { answerProbe, markRechecked, RECHECK, withoutTokens } from './strategies.js'
 import type { MasqUser, ResolvedMasqOptions } from './types.js'
 
 type WithSessions = MasqUser & { sessions?: { id: string }[] }
@@ -13,28 +14,13 @@ const load = (payload: Payload, collection: string, id: string) =>
 /** The request path without trailing slashes. */
 const pathOf = (url: string) => new URL(url, 'http://x').pathname.replace(/\/+$/, '')
 
-/**
- * The same headers without the given borrowed tokens, so the strategies after this one (Payload's JWT strategy
- * among them) find no token to sign in with. The request's own headers are left as they are.
- */
-function withoutTokens(payload: Payload, headers: Headers, claims: BorrowedClaim[]): Headers {
-  const out = new Headers(headers)
-  const name = `${payload.config?.cookiePrefix ?? 'payload'}-token`
-  for (const c of claims) {
-    if (c.from === 'header') out.delete('Authorization')
-    else {
-      const kept = (out.get('Cookie') ?? '')
-        .split(';')
-        .filter((part) => part.split('=')[0]!.trim() !== name)
-        .join(';')
-      if (kept.trim()) out.set('Cookie', kept)
-      else out.delete('Cookie')
-    }
-  }
-  return out
-}
-
 const MAX_TRIES = 3
+
+/** The recheck's answer: nobody signed in, and a note that it finished on this request, for the strategies after it. */
+const done = (args: AuthStrategyFunctionArgs) => {
+  markRechecked(args)
+  return { user: null }
+}
 
 /**
  * Removes the borrowed session from the target's sessions, reading the sessions again right before the write so
@@ -89,23 +75,26 @@ async function recheckClaim(payload: Payload, opts: ResolvedMasqOptions, req: Pa
  *
  * It fails closed: if the recheck itself fails (a read or the delete throws), or read-only masquerade can't be
  * confirmed, the borrowed token is taken out of the headers the later strategies read, so the request runs signed out.
+ * Other plugins may wrap it, as they wrap every strategy; Masq confirms that calling the wrapped strategy still
+ * reaches it, and no strategy is handed a borrowed token on a request the recheck hasn't finished.
  */
 export const recheckStrategy: AuthStrategy = {
-  name: 'masq-recheck',
+  name: RECHECK,
   authenticate: async (args: AuthStrategyFunctionArgs) => {
+    if (answerProbe(args)) return { user: null }
     const { headers, payload, req } = args
     let claims: BorrowedClaim[] = []
     try {
       claims = borrowedClaims(payload, headers)
-      if (!claims.length) return { user: null }
+      if (!claims.length) return done(args)
       const opts = masqOptions(payload)
       if (!opts) throw new Error('masq options are missing')
       // Without sessions nothing can end a borrowed token, so it never signs in.
       if (!sessionsOn(payload, opts.collection)) throw new Error('the masquerade collection has sessions turned off')
       // The stop endpoint ends the borrowed session itself and reports it once through onStop.
-      if (req?.url && req.method === 'POST' && pathOf(req.url) === `${opts.apiRoute}/${opts.collection}/masq/stop`) return { user: null }
+      if (req?.url && req.method === 'POST' && pathOf(req.url) === `${opts.apiRoute}/${opts.collection}/masq/stop`) return done(args)
       // A borrowed token signs in only while read-only masquerade is confirmed on everything Payload built.
-      const guards = ensureGuards(payload)
+      const guards = await ensureGuards(payload)
       if (!guards.ok) throw new Error(`read-only masquerade is not in place on ${guards.missing.join(', ')}`)
       const now = Date.now() / 1000
       const failed: BorrowedClaim[] = []
@@ -129,6 +118,6 @@ export const recheckStrategy: AuthStrategy = {
       payload.logger.error({ err, msg: 'payload-plugin-masq: could not recheck a borrowed session; this request runs signed out' })
       if (claims.length) args.headers = withoutTokens(payload, headers, claims)
     }
-    return { user: null }
+    return done(args)
   },
 }

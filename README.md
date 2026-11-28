@@ -69,9 +69,14 @@ Built for support and troubleshooting.
   gets `revoked: true`. If the check itself fails (a read or the delete throws), the borrowed
   token is ignored for that request, so it runs signed out. The cost is two reads by ID on
   requests that carry a borrowed token, and nothing on any other request.
-- **Limits of the check.** It is an auth strategy that Masq puts first on its collection, so an
-  auth collection listed before it, or a strategy another plugin puts in front later, runs
-  before it. Signing the masquerader out everywhere doesn't end a borrowed session; if that
+- **Other plugins that wrap auth strategies.** The check is an auth strategy that Masq puts
+  first on its collection. Plugins that wrap every strategy in their own `onInit` (Hats and MFA
+  do) can sit before Masq in `plugins`. At start-up, and again whenever the strategies change,
+  Masq confirms that calling the strategy Payload holds still runs the check and hands its
+  answer back unchanged; if not, Payload doesn't start, or start answers 503 and borrowed tokens
+  sign in as nobody. No strategy, in front of the check or after it, is handed a borrowed token
+  on a request the check hasn't finished. The check must come before Payload's own sign-in.
+- **Limits of the check.** Signing the masquerader out everywhere doesn't end a borrowed session; if that
   should end it, check it in `recheck`. `recheck` runs before anyone is signed in, so
   `req.user` isn't set yet; use the `masquerader` and `target` it gets. The token is read from
   the cookie even on cross-site requests, the same as Payload's own sign-in. Behind a Next.js

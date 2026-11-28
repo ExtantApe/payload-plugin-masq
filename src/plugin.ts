@@ -82,7 +82,7 @@ export const masqPlugin =
         await onInit?.(payload)
         // Collections and globals that Payload or later plugins add, or rebuild, only exist from here on. The guards
         // go on all of them, and Payload doesn't start unless every one is confirmed.
-        const { ok, missing } = ensureGuards(payload)
+        const { ok, missing } = await ensureGuards(payload)
         if (!ok) throw new Error(`payload-plugin-masq: read-only masquerade could not be put in place on ${missing.join(', ')}`)
       },
       globals,
