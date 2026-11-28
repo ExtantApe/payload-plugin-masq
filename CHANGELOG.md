@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 (2026-11-28)
 
 Not a security release. Nothing is required of a host. A host that wraps Masq's `masq-recheck`
 strategy to tell a recheck apart (0.1.5 refuses to start with a wrapped one) removes the wrapper
