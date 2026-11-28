@@ -61,8 +61,9 @@ Built for support and troubleshooting.
   target for the people who may use masquerade. A failure while loading the user is logged and
   answered like a missing user.
 - **Checked on every request.** While a borrowed session is live, every request that carries
-  its token, in the cookie or an `Authorization` header, asks `canMasquerade` again with the
-  masquerader and the target loaded fresh, then your `recheck` if you set one. If the answer
+  its token, in the cookie or an `Authorization` header, asks `canMasquerade` again with
+  `phase: 'recheck'` and the masquerader and the target loaded fresh, then your `recheck` if you
+  set one. See **`canMasquerade` and `phase`** below. If the answer
   is no (the masquerader was demoted or deleted, or the target changed so the rule refuses),
   the borrowed session is deleted on that request, the request runs signed out, and `onStop`
   gets `revoked: true`. If the check itself fails (a read or the delete throws), the borrowed
@@ -128,7 +129,7 @@ can start. If you ran 0.1.0 or 0.1.1 that way, changing
 
 **Works with:**
 - **Audit Trail:** call Audit Trail's `recordEvent` from `onStart` and `onStop` (with `masquerade` in its `actions`), and use `masqueraderOf(req)` in its `via` so a change made while masquerading says who really made it.
-- **Hats:** as Hats' design describes, Hats' `blocked(req)` refuses switching while masquerading, and your `canMasquerade` refuses a switched session (`hatsStateOf(user).via`).
+- **Hats:** as Hats' design describes, Hats' `blocked(req)` refuses switching while masquerading, and your `canMasquerade` refuses a switched session (`hatsStateOf(user).via`) when `phase` is `'start'`. On `'recheck'`, `user` is read fresh from the database and carries no Hats state, so that check only means something at start.
 
 **Family:** It's part of the **Identity** family (a working draft): plugins designed to sit together for accounts and access.
 
@@ -170,11 +171,45 @@ import { MasqueradeBanner } from '@extantape/payload-plugin-masq/rsc'
 <MasqueradeBanner payload={payload} />
 ```
 
+## `canMasquerade` and `phase`
+
+`canMasquerade` gets `{ payload, user, target?, phase }`. Masq sets `phase` itself at every place
+it asks; nothing in the request can change it.
+
+- **`'start'`**: starting a masquerade, the search, the buttons, the Masquerade area and its
+  menu link, and the return to your own account. `user` is the user signed in on that request,
+  as your auth strategies built it. On the return, it is signed in from their own token alone,
+  without the request's other cookies; a no there signs them out instead of restoring them.
+- **`'recheck'`**: a borrowed session is running, on every request it makes and in the banner.
+  `user` is the masquerader read fresh from the database by ID. Anything your own auth strategy
+  only puts on `req.user` for a signed-in session, such as a second sign-in step or a switched
+  session, isn't there.
+
+Apply account rules (role, deny lists, anything stored on the account) in both phases. That is
+what ends a masquerade when the masquerader is demoted or the target changes. Limit only
+session-bound rules to `'start'`; otherwise they fail on the first recheck and end every
+masquerade.
+
+Because those rules only run at `'start'`, losing the second sign-in step, or signing out of your
+own account, leaves a running masquerade going until it expires or is stopped. If either should
+end it, check it in `recheck`, for example against `masquerader.sessions`. And if the mark
+travels in a request cookie or header, as in the example below, the return to your own account
+won't see it, so it sends you to sign in again.
+
+```ts
+canMasquerade: ({ user, target, phase }) => {
+  // Account rules: both phases.
+  if (user.role !== 'admin' || target?.role === 'admin') return false
+  // Session-bound: only the signed-in session carries it, so only at start.
+  return phase === 'recheck' || user.secondStepDone === true
+},
+```
+
 ## Options
 
 | Option | Default | |
 |---|---|---|
-| `canMasquerade` | (required) | `({ payload, user, target? }) => boolean`. No default: nobody can masquerade until you decide. |
+| `canMasquerade` | (required) | `({ payload, user, target?, phase }) => boolean`. No default: nobody can masquerade until you decide. `phase` is `'start'` or `'recheck'`; see above. |
 | `collection` | `'users'` | Auth collection. |
 | `duration` | `3600` | Seconds the borrowed session lasts. |
 | `readOnly` | `true` | Refuse create, update and delete while masquerading. |
@@ -185,7 +220,7 @@ import { MasqueradeBanner } from '@extantape/payload-plugin-masq/rsc'
 | `adminBanner` | `true` | Banner in the admin header. |
 | `adminView` | `true` | Masquerade area and nav link. |
 | `listColumn` | `true` | Masquerade column in the users list (added to `defaultColumns`). |
-| `recheck` | | `({ payload, req, masquerader, target }) => boolean`, asked on every request a borrowed session makes, after `canMasquerade`. Only exactly `true` keeps the session; anything else, or a throw, ends it. Use it for checks `canMasquerade` doesn't make, such as a deny list. `req.user` isn't set yet. |
+| `recheck` | | `({ payload, req, masquerader, target }) => boolean`, asked on every request a borrowed session makes, after `canMasquerade` with `phase: 'recheck'`. Only exactly `true` keeps the session; anything else, or a throw, ends it. Use it for checks `canMasquerade` doesn't make, such as a deny list. `req.user` isn't set yet. |
 | `onStart`, `onStop` | | Audit hooks. `onStop` gets `revoked: true` when the per-request check ended the session. |
 | `enabled` | `true` | |
 

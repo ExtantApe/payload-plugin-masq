@@ -65,7 +65,7 @@ async function canRead(req: PayloadRequest, collection: string, id: string): Pro
  * access doesn't find, and the 403 only for a refused account they can read.
  */
 async function startRefusal(opts: ResolvedMasqOptions, req: PayloadRequest, user: MasqUser, target: MasqUser | null): Promise<Error> {
-  const notFound = (await mayMasquerade(opts, { payload: req.payload, user })) && !(target && (await canRead(req, opts.collection, String(target.id))))
+  const notFound = (await mayMasquerade(opts, 'start', { payload: req.payload, user })) && !(target && (await canRead(req, opts.collection, String(target.id))))
   return notFound
     ? new APIError('User not found.', 404, undefined, true)
     : new APIError('You may not masquerade as this user.', 403, undefined, true)
@@ -100,7 +100,7 @@ export const startEndpoint: Endpoint = {
 
     const target = await loadTarget(req, opts.collection, asked)
     if (target && String(target.id) === String(user.id)) throw chooseAnother()
-    if (!target || !(await mayMasquerade(opts, { payload: req.payload, user, target }))) throw await startRefusal(opts, req, user, target)
+    if (!target || !(await mayMasquerade(opts, 'start', { payload: req.payload, user, target }))) throw await startRefusal(opts, req, user, target)
 
     const collectionConfig = req.payload.collections[opts.collection as never]!.config
     const { sid } = await addSessionToUser({ collectionConfig, payload: req.payload, req, user: target as never })
@@ -163,10 +163,11 @@ export const stopEndpoint: Endpoint = {
       })
     }
 
-    // Restore only a still-valid token of the same masquerader who may still masquerade.
+    // Restore only a still-valid token of the same masquerader who may still masquerade. Asked with 'start': the
+    // user is signed in from their own token by the auth strategies, with only that token in the headers.
     const restored = state && own ? await req.payload.auth({ headers: new Headers({ Authorization: `JWT ${own}` }) }).catch(() => null) : null
     const user = (restored?.user ?? null) as MasqUser | null
-    const ok = Boolean(state && user && String(user.id) === state.by && (await mayMasquerade(opts, { payload: req.payload, user: user! })))
+    const ok = Boolean(state && user && String(user.id) === state.by && (await mayMasquerade(opts, 'start', { payload: req.payload, user: user! })))
     if (state) await opts.onStop?.({ req, masqueraderId: state.by, targetId: targetId!, expired: !live, restored: ok })
     else if (live && claimedBy) await opts.onStop?.({ req, masqueraderId: claimedBy, targetId: String(borrowed!.id), expired: false, restored: false })
     if (!ok) return json({ ok: true, restored: false, redirect: `${opts.adminRoute}/login` }, [...clear, cookie(req.payload, opts.collection, tokenCookie(req), '', -1)])
@@ -190,7 +191,7 @@ export const searchEndpoint: Endpoint = {
   handler: async (req) => {
     const opts = masqOptions(req.payload)
     const user = signedIn(req)
-    if (!(await mayMasquerade(opts, { payload: req.payload, user }))) throw new APIError('Not allowed.', 403, undefined, true)
+    if (!(await mayMasquerade(opts, 'start', { payload: req.payload, user }))) throw new APIError('Not allowed.', 403, undefined, true)
     const q = String(req.searchParams?.get('q') ?? '').trim().slice(0, 100)
     const page = Math.max(1, Number(req.searchParams?.get('page')) || 1)
     const where: Where = {
@@ -212,7 +213,7 @@ export const searchEndpoint: Endpoint = {
         id: String(d.id),
         label: String(d[opts.labelField] ?? d.email ?? d.id),
         email: d.email ?? null,
-        allowed: await mayMasquerade(opts, { payload: req.payload, user, target: d }),
+        allowed: await mayMasquerade(opts, 'start', { payload: req.payload, user, target: d }),
       })),
     )
     return json({ docs, page: found.page, totalPages: found.totalPages, totalDocs: found.totalDocs })

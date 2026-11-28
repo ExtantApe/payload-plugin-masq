@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+Not a security release. Nothing is required of a host. A host that wraps Masq's `masq-recheck`
+strategy to tell a recheck apart (0.1.5 refuses to start with a wrapped one) removes the wrapper
+and reads `phase` instead.
+
+- `canMasquerade` now gets `phase`: `'recheck'` when the per-request recheck of a borrowed
+  session asks, and from the banner while a masquerade runs; `'start'` everywhere else (start,
+  search, buttons, the Masquerade area and the return). On `'recheck'`, `user` is the
+  masquerader read fresh from the database, so state a host's auth strategy puts on `req.user`
+  for the signed-in session isn't there. Masq sets the phase itself; the request can't change
+  it. The `phase` field is required on `MasqPermissionArgs`, and `MasqPhase` is exported.
+- README: a section on `canMasquerade` and `phase` with an example, and the Hats note says its
+  switched-session check only means something at start.
+
+Tested: the full suite (twice), the typecheck, the build and the leak check, on MongoDB. New
+tests cover the phase at each call site, a phase sent in the request being ignored, a host rule
+that needs a session-bound mark only at start (the masquerade survives rechecks and still ends
+on a demotion or a target change), and the banner. Not tested: a host app, a real second-step
+or switched-session strategy (a test strategy stands in), Postgres and SQLite.
+
 ## 0.1.5 (2026-11-28)
 
 ### Security

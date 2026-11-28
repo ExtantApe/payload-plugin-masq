@@ -3,12 +3,28 @@ import type { Payload, PayloadRequest } from 'payload'
 /** A user document of the masquerade collection (any auth collection). */
 export type MasqUser = { id: number | string; email?: string | null } & Record<string, unknown>
 
+/**
+ * Why `canMasquerade` is being asked. Set by the plugin, never read from the request.
+ *
+ * - `'start'`: starting a masquerade, the search, the buttons and menu, and the return to your own account.
+ *   `user` is the user signed in on this request, as your auth strategies built it.
+ * - `'recheck'`: a borrowed session is still running (the per-request recheck, and the banner). `user` is the
+ *   masquerader read fresh from the database, so anything your auth strategy only puts on `req.user` for a
+ *   signed-in session (a second sign-in step, a switched session) is not there.
+ */
+export type MasqPhase = 'start' | 'recheck'
+
 export type MasqPermissionArgs = {
   payload: Payload
-  /** The signed-in user who wants to masquerade. */
+  /** The user who wants to masquerade, or is masquerading. See `phase` for where it comes from. */
   user: MasqUser
   /** The account to masquerade as; absent when asking whether `user` may use masquerade at all (search, menu). */
   target?: MasqUser
+  /**
+   * `'start'` or `'recheck'`; see `MasqPhase`. Apply account rules (role, deny lists) in both phases. Only a rule
+   * that depends on the signed-in session may be limited to `'start'`.
+   */
+  phase: MasqPhase
 }
 
 export type MasqStartArgs = { req: PayloadRequest; masquerader: MasqUser; target: MasqUser; reason: string | null }
@@ -62,7 +78,7 @@ export type MasqPluginOptions = {
   /** Add the "Masquerade" view (admin-only user search) and its nav link. Default true. */
   adminView?: boolean
   /**
-   * An extra check run with `canMasquerade` on every request a borrowed session makes. Only an
+   * An extra check run after `canMasquerade` (asked with `phase: 'recheck'`) on every request a borrowed session makes. Only an
    * answer of exactly `true` keeps the session; anything else, a thrown error included, ends it.
    * Use it for rules that don't belong in `canMasquerade`, such as a deny list. Keep it cheap:
    * it runs once per request while masquerading.
