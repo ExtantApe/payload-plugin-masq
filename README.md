@@ -190,6 +190,12 @@ what ends a masquerade when the masquerader is demoted or the target changes. Li
 session-bound rules to `'start'`; otherwise they fail on the first recheck and end every
 masquerade.
 
+Because those rules only run at `'start'`, losing the second sign-in step, or signing out of your
+own account, leaves a running masquerade going until it expires or is stopped. If either should
+end it, check it in `recheck`, for example against `masquerader.sessions`. And if the mark
+travels in a request cookie or header, as in the example below, the return to your own account
+won't see it, so it sends you to sign in again.
+
 ```ts
 canMasquerade: ({ user, target, phase }) => {
   // Account rules: both phases.
