@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-11-28: `phase` on `canMasquerade` (K912)
+
+Suite: 149 tests before, 159 after. New file `test/phase.test.ts` (7 tests) with a test auth strategy that marks the signed-in user the way a second sign-in step would; 3 new tests in `test/rsc.test.tsx`. With the recheck and the banner switched back to `'start'`, 5 of the 10 fail.
+
+| Promise | Tests |
+| --- | --- |
+| Search, start, a refused start and the return ask with `'start'`; only the borrowed-session recheck asks with `'recheck'` | `each call site passes its phase > search, start, a refused start and stop…` |
+| A phase in the request (header, body, query) doesn't change it | `…a phase sent in the request is ignored…` |
+| Ordinary sign-ins never ask `canMasquerade` | `…people who are not masquerading are never asked…` |
+| A session-bound rule limited to `'start'` refuses start without the mark, keeps the masquerade across rechecks, and the account rule still ends it on a demotion or a target change | `a session-bound rule limited to start > …` (3) |
+| Control: the same rule in both phases ends the masquerade on its first recheck | `…(control) the same session-bound condition…` |
+| The button, cell, nav link and view ask with `'start'`; the banner asks with `'recheck'` and keeps naming the target under a start-only rule | `Server Components ask with the right phase > …` (3) |
+
+- **Mocked.** The session-bound state comes from a test strategy that reads a test header; no real second-step or switched-session plugin.
+- **Skipped.** A type-level test that a call site can't omit the phase: `mayMasquerade` takes it as its own required argument, so the typecheck already refuses that.
+
 ## 2026-11-28: read-only mode on everything Payload built (K912)
 
 Suite: 134 tests before, 149 after. New file `test/startup.test.ts` (15 tests, 5 of them controls for people who aren't masquerading). Every test file now starts its MongoDB on 127.0.0.1 with no Unix socket (`test/mongo.ts`).

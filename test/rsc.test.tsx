@@ -283,3 +283,35 @@ describe('Server Components render for an allowed admin', () => {
     expect(dropped.view).not.toContain('Find a user')
   })
 })
+
+describe('Server Components ask with the right phase', () => {
+  const record = (calls: string[], rule: (a: MasqPermissionArgs) => boolean) => (a: MasqPermissionArgs) => (calls.push(a.phase), rule(a))
+
+  it("the button, cell, nav link and view ask with 'start'", async () => {
+    const calls: string[] = []
+    const jar = await signIn(admin)
+    opts().canMasquerade = record(calls, allowAdmins) as never
+    const out = await render(jar)
+    expect(out.field).toContain('Masquerade as this user')
+    expect(calls.length).toBeGreaterThanOrEqual(4)
+    expect([...new Set(calls)]).toEqual(['start'])
+  })
+
+  it("while masquerading, the banner asks with 'recheck', like the per-request recheck", async () => {
+    const calls: string[] = []
+    const jar = await masquerade(admin2)
+    opts().canMasquerade = record(calls, allowAdmins) as never
+    expect((await render(jar, member)).banner).toContain('You’re masquerading as <strong>Bea Admin</strong>')
+    expect(calls.length).toBeGreaterThanOrEqual(3)
+    expect([...new Set(calls)]).toEqual(['recheck'])
+  })
+
+  it('a session-bound rule limited to start keeps the banner naming the target', async () => {
+    const jar = await masquerade(admin2)
+    // The masquerader is read fresh from the database here, so `secondStep` is never on it.
+    opts().canMasquerade = ((a: MasqPermissionArgs) => allowAdmins(a) && (a.phase === 'recheck' || a.user.secondStep === true)) as never
+    const out = await render(jar, member)
+    expect(out.banner).toContain('You’re masquerading as <strong>Bea Admin</strong>')
+    expect(out.banner).not.toContain('no longer')
+  })
+})

@@ -26,7 +26,8 @@ export async function MasqueradeBanner({ payload, className }: { payload: Payloa
   const masquerader = live
     ? ((await payload.findByID({ collection: opts.collection as never, id: state.by, depth: 0, overrideAccess: true, disableErrors: true })) as MasqUser | null)
     : null
-  const allowed = Boolean(live && masquerader && (await mayMasquerade(opts, { payload, user: masquerader, target: viewer! })))
+  // The same question the recheck asks: the masquerader is a fresh database read, not the signed-in session.
+  const allowed = Boolean(live && masquerader && (await mayMasquerade(opts, 'recheck', { payload, user: masquerader, target: viewer! })))
   if (!allowed)
     return (
       <Bar className={className} stopPath={stopPath}>

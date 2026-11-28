@@ -66,10 +66,11 @@ async function recheckClaim(payload: Payload, opts: ResolvedMasqOptions, req: Pa
   if (!claim.sid || !claim.id || (claim.exp !== null && claim.exp <= now)) return
   const target = await load(payload, opts.collection, claim.id)
   if (!target?.sessions?.some((s) => s.id === claim.sid)) return
+  // A fresh read: nothing a host's auth strategy put on the masquerader's own signed-in session is here, so this asks with 'recheck'.
   const masquerader = await load(payload, opts.collection, claim.by)
   const allowed =
     masquerader !== null &&
-    (await mayMasquerade(opts, { payload, user: masquerader, target })) &&
+    (await mayMasquerade(opts, 'recheck', { payload, user: masquerader, target })) &&
     (!opts.recheck || (await exactlyTrue(() => opts.recheck!({ payload, req, masquerader, target }))))
   if (allowed) return
   if (!(await revoke(payload, opts.collection, target.id, claim.sid))) return
