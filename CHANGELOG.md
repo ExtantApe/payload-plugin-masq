@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.7 (2026-11-28)
 
 Not a security release. A host that runs Masq beside plugins that wrap every auth strategy
 (Hats 0.5.0 and MFA 0.2.1 among them) upgrades Masq; nothing else is required. Masq 0.1.6
