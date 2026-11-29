@@ -4,7 +4,7 @@ Newest first.
 
 ## 2026-11-28: beside plugins that wrap every auth strategy (K912)
 
-Suite: 159 tests before, 175 after. New file `test/wrapped.test.ts` (16 tests): Masq listed after two plugins that wrap every strategy in `onInit` before Masq's check, one narrowing the user like Hats, one able to sign a user out like MFA. Six hand-made mutations of `src/strategies.ts` (no confirmation call, ignoring the arguments object, ignoring a user answer, no mark from the recheck, no order check, and handing borrowed tokens to every strategy) each fail between 1 and 6 of these tests.
+Suite: 159 tests before, 177 after. New file `test/wrapped.test.ts` (18 tests): Masq listed after two plugins that wrap every strategy in `onInit` before Masq's check, one narrowing the user like Hats, one able to sign a user out like MFA. Six hand-made mutations of `src/strategies.ts` (no confirmation call, ignoring the arguments object, ignoring a user answer, no mark from the recheck, no order check, and handing borrowed tokens to every strategy) each fail between 1 and 6 of these tests.
 
 | Promise | Tests |
 | --- | --- |
@@ -13,6 +13,7 @@ Suite: 159 tests before, 175 after. New file `test/wrapped.test.ts` (16 tests): 
 | A strategy in front of the recheck gets no borrowed token; your own token is handed over as sent | `…listed before the recheck…` |
 | A wrapper added after start-up is confirmed and the recheck keeps working through it | `…adds after start-up…` |
 | If the recheck stops being reached, or gets a copy of the arguments, after start-up: the masquerade signs in as nobody, own sessions still work, start answers 503, and it recovers when put back | `…stops being reached after start-up…`, `…a copy of the arguments after start-up` |
+| When the recheck can't finish and the headers it left are replaced or changed in place afterwards, the masquerade runs signed out and own sessions still work | `…can't finish and the headers it left are changed afterwards` (2). With the mark back to recording only that the recheck ran, both fail; without the in-place token comparison, the in-place one fails. Dropping only the headers-object comparison fails none: the token comparison covers it, since tokens are read from those two headers only |
 | Start-up refuses a wrapper that never calls the recheck (name and fields copied), one that passes a copy of the arguments or new headers, one that answers with a user, one that throws, a missing recheck, a second strategy with its name, and a recheck after Payload's sign-in | `Payload refuses to start > …` (8) |
 
 - **Checked outside the suite.** A throwaway run of the published Hats 0.5.0 and MFA 0.2.1 beside the built Masq, in the order hats, mfa, masq: 0.1.6 refuses to start, this build starts, masquerade is read-only and ends on a demotion. Not added to the repo's dependencies.

@@ -33,15 +33,23 @@ export function withoutTokens(payload: Payload, headers: Headers, claims: Borrow
 }
 
 /**
- * Strategy calls the recheck finished on. Payload hands one arguments object to each strategy in turn, so the
- * strategies after the recheck can tell that it finished on this very request and that what it took out of the
- * headers is gone for them too.
+ * Strategy calls the recheck finished on, with the headers it left for the strategies after it. Payload hands one
+ * arguments object to each strategy in turn, so the strategies after the recheck can tell that it finished on this
+ * very request and that the headers they are handed are still the ones it left, tokens included.
  */
-const rechecked = new WeakSet<object>()
+const rechecked = new WeakMap<object, { headers: Headers; auth: string | null; cookie: string | null }>()
 
-/** Records that the recheck finished on this call. Called by the recheck as it returns. */
+/** Records that the recheck finished on this call, and the headers it left. Called by the recheck as it returns. */
 export const markRechecked = (args: AuthStrategyFunctionArgs) => {
-  rechecked.add(args)
+  const headers = args.headers
+  rechecked.set(args, { headers, auth: headers?.get('Authorization') ?? null, cookie: headers?.get('Cookie') ?? null })
+}
+
+/** Whether the recheck finished on this call and the headers are still the ones it left, with the same tokens. */
+const stillRechecked = (args: AuthStrategyFunctionArgs) => {
+  const left = rechecked.get(args)
+  const headers = args.headers
+  return !!left && left.headers === headers && left.auth === (headers?.get('Authorization') ?? null) && left.cookie === (headers?.get('Cookie') ?? null)
 }
 
 /** The start-up confirmation calls, by their headers object, and whether the recheck saw them. */
@@ -56,7 +64,7 @@ export function answerProbe(args: AuthStrategyFunctionArgs): boolean {
   if (!probe) return false
   probe.ran = true
   args.headers = new Headers()
-  rechecked.add(args)
+  markRechecked(args)
   return true
 }
 
@@ -71,7 +79,7 @@ const logError = (payload: Payload, msg: string, err?: unknown) => payload.logge
 /**
  * Wraps one strategy. Around the recheck, it passes no signed-in user on: the recheck never signs anyone in. Around
  * every other strategy, it hands over the headers without borrowed tokens unless the recheck has already finished
- * on this request, so a borrowed token only signs in after its recheck.
+ * on this request and left the headers as they are, so a borrowed token only signs in after its recheck.
  */
 function gate(payload: Payload, strategy: AuthStrategy): AuthStrategy {
   const authenticate = async (args: AuthStrategyFunctionArgs): Promise<AuthStrategyResult> => {
@@ -82,7 +90,7 @@ function gate(payload: Payload, strategy: AuthStrategy): AuthStrategy {
       logError(payload, 'payload-plugin-masq: the masquerade recheck strategy answered with a signed-in user; it is ignored')
       return { ...result, user: null }
     }
-    if (rechecked.has(args)) return strategy.authenticate(args)
+    if (stillRechecked(args)) return strategy.authenticate(args)
     let hidden: Headers | null = null
     try {
       const claims = borrowedClaims(payload, args.headers)
@@ -134,7 +142,7 @@ export async function proveRecheck(payload: Payload): Promise<void> {
       timer = setTimeout(() => reject(new Error('the masquerade recheck did not answer in time')), PROBE_MS)
     })
     const result = await Promise.race([Promise.resolve(entry.authenticate(args)), timeout])
-    if (probe.ran && rechecked.has(args) && args.headers !== headers && !result?.user && !answeredWithUser.has(args)) proven.add(entry.authenticate)
+    if (probe.ran && stillRechecked(args) && args.headers !== headers && !result?.user && !answeredWithUser.has(args)) proven.add(entry.authenticate)
   } catch (err) {
     logError(payload, 'payload-plugin-masq: could not confirm the masquerade recheck', err)
   } finally {

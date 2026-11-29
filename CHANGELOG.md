@@ -12,7 +12,8 @@ masquerade sign-in check".
   Masq calls the strategy Payload holds and confirms that its recheck runs and that its answer
   comes back unchanged. It confirms again whenever the strategies change after start-up.
 - Masq wraps each auth strategy so a borrowed token reaches a strategy only after the recheck
-  has finished on that request. Your own tokens are handed over as sent.
+  has finished on that request and only while the headers it left are unchanged. Your own
+  tokens are handed over as sent.
 - Masq refuses to start when two strategies are named `masq-recheck`, or when the recheck comes
   after Payload's own sign-in.
 

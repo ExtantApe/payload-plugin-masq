@@ -236,6 +236,52 @@ describe('beside plugins that wrap every auth strategy before Masq checks', () =
     )
     expect((await me(jar))?.id).toBe(member.id)
   })
+
+  /** Runs `body` with the first read by ID failing, so the recheck can't finish on that request. */
+  async function withFirstReadFailing(body: () => Promise<void>) {
+    const findByID = payload.findByID
+    let failed = false
+    payload.findByID = ((...a: Parameters<typeof findByID>) => {
+      if (failed) return findByID.apply(payload, a)
+      failed = true
+      return Promise.reject(new Error('test read failure'))
+    }) as typeof findByID
+    try {
+      await body()
+    } finally {
+      payload.findByID = findByID
+    }
+  }
+
+  /** Sets the request's headers back after the recheck entry returns, on requests that carry a token. */
+  const putsHeadersBack =
+    (how: 'replace' | 'in place'): Wrap =>
+    (s) =>
+    async (args) => {
+      const sent = args.headers
+      const cookie = sent.get('Cookie')
+      const result = await s.authenticate(args)
+      if (!cookie?.includes('payload-token=')) return result
+      if (how === 'replace') args.headers = sent
+      else args.headers.set('Cookie', cookie)
+      return result
+    }
+
+  for (const how of ['replace', 'in place'] as const) {
+    it(`runs a masquerade signed out when the recheck can't finish and the headers it left are changed afterwards (${how})`, async () => {
+      const jar = await masquerade(member)
+      const own = await signIn(admin)
+      await withStrategies(
+        (list) => list.map((s) => (s.name === 'masq-recheck' ? { ...s, authenticate: putsHeadersBack(how)(s) } : s)),
+        async () => {
+          expect((await me(jar))?.id).toBe(member.id)
+          await withFirstReadFailing(async () => expect(await me(jar)).toBeNull())
+          expect((await me(own))?.id).toBe(admin.id)
+        },
+      )
+      expect((await me(jar))?.id).toBe(member.id)
+    })
+  }
 })
 
 describe('Payload refuses to start', () => {
