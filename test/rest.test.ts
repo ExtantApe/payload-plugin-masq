@@ -559,12 +559,15 @@ describe('start goes by the account found, however its id is spelled', () => {
   })
 
   describe('stop with a state cookie set before an upgrade', () => {
-    /** Starts a masquerade as the member, then signs its state cookie again with `change` applied. */
+    /**
+     * Starts a masquerade as the member, then signs its state cookie again with `change` applied and without the
+     * session id, as a cookie from 0.1.7 or earlier had none.
+     */
     async function startedWith(change: { as?: string; by?: string }) {
       const res = await rest('POST', `/users/${member.id}/masq`, await signIn(admin), {})
       expect(res.status).toBe(200)
       const set = jarOf(res)
-      const state = decodeState(payload.secret, set[STATE_COOKIE])!
+      const { sid: _sid, ...state } = decodeState(payload.secret, set[STATE_COOKIE])!
       return { jar: { ...set, [STATE_COOKIE]: encodeState(payload.secret, { ...state, ...change }) } as Jar, borrowed: set['payload-token']! }
     }
 
@@ -610,14 +613,17 @@ describe('start goes by the account found, however its id is spelled', () => {
       expect(await signsInAs(borrowed)).toBeNull()
     })
 
-    /** Stop's answer when the state isn't shown to name this borrowed session: it stays, and the admin gets back. */
+    /**
+     * Stop's answer when the state isn't shown to name this borrowed session: it stays, and the admin gets back.
+     * The cookie names no session, so `expired` stays false while its hour runs.
+     */
     async function expectLeftAlone(jar: Jar, borrowed: string, as: string, answer?: Parameters<typeof stop>[1]) {
       const sessions = await sessionsOf(member)
       const { body, set, reported, lookups } = await stop(jar, answer)
       expect(lookups).toEqual([as])
       expect(await signsInAs(borrowed)).toBe(member.id)
       expect(await sessionsOf(member)).toBe(sessions)
-      expect(reported).toEqual([expect.objectContaining({ masqueraderId: admin.id, targetId: as, expired: true, restored: true })])
+      expect(reported).toEqual([expect.objectContaining({ masqueraderId: admin.id, targetId: as, expired: false, restored: true })])
       expect(body).toMatchObject({ restored: true, redirect: `/admin/collections/users/${as}` })
       expect(set['payload-token']).toBe(jar['payload-masq-return'])
       expect(set[STATE_COOKIE]).toBe('')
@@ -658,7 +664,7 @@ describe('start goes by the account found, however its id is spelled', () => {
       const { body, reported, lookups } = await stop(jar)
       expect(lookups).toEqual([])
       expect(await signsInAs(borrowed)).toBe(member.id)
-      expect(reported).toEqual([expect.objectContaining({ masqueraderId: admin2.id, targetId: as, expired: true, restored: false })])
+      expect(reported).toEqual([expect.objectContaining({ masqueraderId: admin2.id, targetId: as, expired: false, restored: false })])
       expect(body).toMatchObject({ restored: false, redirect: '/admin/login' })
     })
   })

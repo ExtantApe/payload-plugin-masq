@@ -84,6 +84,26 @@ Built for support and troubleshooting.
   `req.user` isn't set yet; use the `masquerader` and `target` it gets. The token is read from
   the cookie even on cross-site requests, the same as Payload's own sign-in. Behind a Next.js
   `basePath`, stopping a revoked masquerade can report `onStop` twice.
+- **Return ends one session.** **Return to my account** ends the borrowed session its masquerade
+  cookie was issued with, also when the browser has lost the borrowed token. `onStop` gets
+  `expired: true` only when that session had already ended. If Return can't confirm the session
+  ended, it answers 500, signs the browser out, sends it to the login page, skips `onStop` and
+  logs an error; the borrowed session then ends with its hour at the latest, and the per-request
+  check still covers it. Pressing Return again after it has finished reports `onStop` a second
+  time, with `expired: true`.
+- **A database with transactions.** Masq starts and ends borrowed sessions inside a transaction.
+  At start-up it begins one, reads in it and commits; if that fails, Payload doesn't start and the
+  error says why. MongoDB needs a replica set. Tested on a MongoDB replica set only.
+- **`allowNoTransactions: true` is unsafe when requests overlap.** It skips that check and lets
+  Masq change sessions without a transaction. Requests that arrive together can then undo each
+  other's changes to a user's sessions, so use it only on a single-user development database. On
+  a standalone MongoDB also set `transactionOptions: false` on the adapter.
+- **Payload's own sign-in.** A sign-in by the target at the same moment as a start or a Return of
+  a masquerade of them can undo that change, and Masq can't prevent it. A borrowed session stays
+  read-only, checked on every request, never refreshed, and over with its hour. Not tested.
+- **Many changes at once.** Starts and Returns that collide on one user retry after a short random
+  wait, up to twelve times, about two seconds at most. Tested with eight at once. Past that, the
+  answer is a 500 as described above.
 - Never as yourself, no nesting, no public endpoints: masquerading needs a signed-in user the
   rules allow.
 
@@ -232,6 +252,7 @@ canMasquerade: ({ user, target, phase }) => {
 | `adminBanner` | `true` | Banner in the admin header. |
 | `adminView` | `true` | Masquerade area and nav link. |
 | `listColumn` | `true` | Masquerade column in the users list (added to `defaultColumns`). |
+| `allowNoTransactions` | `false` | Start on a database that can't run transactions. Unsafe when requests overlap: see the limits above. |
 | `recheck` | | `({ payload, req, masquerader, target }) => boolean`, asked on every request a borrowed session makes, after `canMasquerade` with `phase: 'recheck'`. Only exactly `true` keeps the session; anything else, or a throw, ends it. Use it for checks `canMasquerade` doesn't make, such as a deny list. `req.user` isn't set yet. |
 | `onStart`, `onStop` | | Audit hooks. `onStop` gets `revoked: true` when the per-request check ended the session. |
 | `enabled` | `true` | |

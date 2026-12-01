@@ -2,6 +2,7 @@ import type { AuthStrategy, AuthStrategyFunctionArgs, Payload, PayloadRequest } 
 
 import { exactlyTrue, mayMasquerade } from './access.js'
 import { ensureGuards } from './guard.js'
+import { revoke } from './revoke.js'
 import { type BorrowedClaim, borrowedClaims, masqOptions, sessionsOn } from './state.js'
 import { answerProbe, markRechecked, RECHECK, withoutTokens } from './strategies.js'
 import type { MasqUser, ResolvedMasqOptions } from './types.js'
@@ -14,38 +15,10 @@ const load = (payload: Payload, collection: string, id: string) =>
 /** The request path without trailing slashes. */
 const pathOf = (url: string) => new URL(url, 'http://x').pathname.replace(/\/+$/, '')
 
-const MAX_TRIES = 3
-
 /** The recheck's answer: nobody signed in, and a note that it finished on this request, for the strategies after it. */
 const done = (args: AuthStrategyFunctionArgs) => {
   markRechecked(args)
   return { user: null }
-}
-
-/**
- * Removes the borrowed session from the target's sessions, reading the sessions again right before the write so
- * a sign-in that happened meanwhile is kept. In a transaction when the database supports one, so two requests
- * revoking the same session at once conflict and the loser reads again. Answers whether this call removed it,
- * so onStop is reported once. Throws when it can't be sure the session is gone.
- */
-async function revoke(payload: Payload, collection: string, targetId: string | number, sid: string): Promise<boolean> {
-  let last: unknown
-  for (let i = 0; i < MAX_TRIES; i++) {
-    const transactionID = (await payload.db.beginTransaction?.()) ?? undefined
-    const req = (transactionID ? { transactionID } : {}) as PayloadRequest
-    try {
-      const fresh = (await payload.db.findOne({ collection, where: { id: { equals: targetId } }, req })) as WithSessions | null
-      const sessions = fresh?.sessions ?? []
-      const removed = sessions.some((s) => s.id === sid)
-      if (removed) await payload.db.updateOne({ collection, id: targetId, data: { sessions: sessions.filter((s) => s.id !== sid) }, req, returning: false })
-      if (transactionID) await payload.db.commitTransaction(transactionID)
-      return removed
-    } catch (err) {
-      last = err
-      if (transactionID) await payload.db.rollbackTransaction(transactionID).catch(() => undefined)
-    }
-  }
-  throw last
 }
 
 async function recheckClaim(payload: Payload, opts: ResolvedMasqOptions, req: PayloadRequest | undefined, claim: BorrowedClaim, now: number) {
