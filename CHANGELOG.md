@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+A security fix for Return. Upgrade when you can.
+
+Upgrading: Masq now needs a database with transactions and checks for one at start-up. On
+MongoDB that means a replica set. A host that can't run transactions sets
+`allowNoTransactions: true`, which is unsafe when requests overlap; on a standalone MongoDB also
+set `transactionOptions: false` on the adapter.
+
+- Return now reliably ends the borrowed session it was started with, including when the browser
+  lost its token or another sign-in sits beside it.
+- Start and Return change the target's sessions inside a transaction, and try again after a short
+  random wait when another request got there first: up to twelve tries, about two seconds at most.
+- When Return can't confirm the borrowed session has ended, it fails closed: a 500 with
+  `ok: false`, all Masq cookies cleared, your own session not restored, a redirect to the login
+  page, no `onStop`, and an error in the log.
+- An `onStop` hook that throws is logged instead of breaking Return.
+- `expired` on Return is true only when the borrowed session had really ended before Return. A
+  state cookie from 0.1.7 or earlier (at most 24 hours old) that doesn't match the session in use
+  now ends nothing and reports `expired: false` until its hour is over. In 0.1.3 to 0.1.7 that
+  case reported `expired: true`.
+- The state cookie now carries the borrowed session's id.
+
+Added: the `allowNoTransactions` option.
+
+Known limits: a sign-in through Payload's own login at the same moment as a Return is not covered
+by Masq's transaction. More than eight requests at once on the same account haven't been tested.
+A later Return repeated after one has finished reports `onStop` again.
+
+Tested: the full suite (217 tests, twice), the typecheck and the leak check, on an in-memory
+MongoDB replica set and a standalone one. New unit tests in `test/retry.test.ts` pin the waits
+between tries, a new transaction for each try, and the twelve-try limit, and a new race test has
+two starts read the target before either writes. Each of those was checked by breaking the code
+on purpose and watching a test fail. Conflicts and failed commits were simulated, not real
+outages. Not tested: a host app, a real browser, Postgres and SQLite.
+
 ## 0.1.7 (2026-11-28)
 
 Not a security release. A host that runs Masq beside plugins that wrap every auth strategy

@@ -3,6 +3,7 @@ import type { Config, Plugin } from 'payload'
 import { searchEndpoint, startEndpoint, stopEndpoint } from './endpoints.js'
 import { BOOKKEEPING, ensureGuards, globalChangeGuard, globalReadOnlyGuard, noBorrowedRefresh, readOnlyGuard } from './guard.js'
 import { recheckStrategy } from './recheck.js'
+import { assertTransactions } from './revoke.js'
 import { sessionsOn } from './state.js'
 import type { MasqPluginOptions, ResolvedMasqOptions } from './types.js'
 
@@ -49,6 +50,7 @@ export const masqPlugin =
       onStart: options.onStart,
       onStop: options.onStop,
       recheck: options.recheck,
+      allowNoTransactions: options.allowNoTransactions ?? false,
       apiRoute: config.routes?.api ?? '/api',
       adminRoute,
     }
@@ -61,6 +63,8 @@ export const masqPlugin =
     const useSessions = typeof target.auth === 'object' ? (target.auth as { useSessions?: unknown }).useSessions : undefined
     if (useSessions != null && useSessions !== true) throw new Error(sessionsError(collection, useSessions))
     if (options.readOnly !== undefined && typeof options.readOnly !== 'boolean') throw new Error('payload-plugin-masq: readOnly must be true or false')
+    if (options.allowNoTransactions !== undefined && typeof options.allowNoTransactions !== 'boolean')
+      throw new Error('payload-plugin-masq: allowNoTransactions must be true or false')
     const components = config.admin?.components ?? {}
     const globals = resolved.readOnly
       ? (config.globals ?? []).map((g) => ({
@@ -79,6 +83,9 @@ export const masqPlugin =
         // Another plugin or the host can still turn sessions off after this point, so check the built config too.
         if (!sessionsOn(payload, collection))
           throw new Error(sessionsError(collection, (payload.collections[collection as never]?.config.auth as { useSessions?: unknown } | undefined)?.useSessions))
+        // Sessions are changed inside a transaction. Without one, requests that overlap can undo each other, so
+        // start-up stops here unless the host has said it accepts that.
+        if (!resolved.allowNoTransactions) await assertTransactions(payload, collection)
         await onInit?.(payload)
         // Collections and globals that Payload or later plugins add, or rebuild, only exist from here on. The guards
         // go on all of them, and Payload doesn't start unless every one is confirmed.

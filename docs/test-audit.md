@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2026-12-01: the transactional stop brought onto 0.1.7 (K810)
+
+Suite: 210 tests after the merge of main and the K810 branch, 217 after this pass. The two K810 entries below (2026-11-26) still describe the stop tests; this entry covers what changed on top of 0.1.7 and the retry rules they didn't pin.
+
+- **Pre-upgrade cookies in `test/rest.test.ts`.** The tests for a state cookie set before an upgrade now drop `sid` from the cookie, since a cookie from 0.1.7 or earlier had none, and expect `expired: false` on a mismatch, matching the K810 decision (2026-12-01 in `docs/decisions.md`). Before this, they re-signed a current cookie that still named its session, so they tested the new path by accident.
+- **New `test/retry.test.ts` (6 tests)**, on a stand-in database whose writes land only on commit and whose commit fails a set number of times: a wait before each retry and none before the first, waits that grow and stop at 250 ms, a new transaction for every try with the failed one rolled back, success on the twelfth try, giving up after twelve, and start under the same rules.
+- **New race test in `test/stop.test.ts`**: two starts on one target both read before either writes, on the in-memory replica set. Both sessions are kept.
+
+| Hand-made mutation of `src/revoke.ts` | Caught by |
+| --- | --- |
+| M6: no wait between retries | `waits before each retry…`, `caps a single wait…` |
+| M7: one transaction begun once and reused by every try | 5 of the 6 retry tests, including `begins a new transaction for every try…` |
+| M11: three tries instead of twelve | 5 of the 6 retry tests, including `succeeds on the twelfth try` and `gives up after twelve tries` |
+| M12: start reads the target outside the transaction | the race test, and `start adds its session under the same rules…` |
+
+Each mutation was made once by hand, seen to fail, and reverted; `src/revoke.ts` matches the K810 branch afterwards.
+
+- **Shared MongoDB setup.** `test/stop.test.ts` and `test/transactions.test.ts` came from the K810 branch starting their own MongoDB. They now use `test/mongo.ts` (a new `startStandaloneMongo` for the standalone one), so every test file again starts MongoDB on 127.0.0.1 with no Unix socket, as the 2026-11-28 entry says.
+- **Skipped.** Real write conflicts between more than eight requests, and real outages: conflicts and failed commits are simulated. Postgres and SQLite: not run.
+
 ## 2026-11-28: beside plugins that wrap every auth strategy (K912)
 
 Suite: 159 tests before, 177 after. New file `test/wrapped.test.ts` (18 tests): Masq listed after two plugins that wrap every strategy in `onInit` before Masq's check, one narrowing the user like Hats, one able to sign a user out like MFA. Six hand-made mutations of `src/strategies.ts` (no confirmation call, ignoring the arguments object, ignoring a user answer, no mark from the recheck, no order check, and handing borrowed tokens to every strategy) each fail between 1 and 6 of these tests.
@@ -64,6 +84,49 @@ Suite: 90 tests before, 134 after.
 
 - **Mocked.** Some lookup failures and unusable results.
 - **Skipped.** Postgres and SQLite (the suite runs on MongoDB), GraphQL (start and stop are REST endpoints), and number ids for stop (`test/numeric-id.test.ts` covers them for start).
+
+## 2026-11-26: start adds in a transaction, start-up checks for transactions, retries wait (K810, review round)
+
+A review of the K810 change found four gaps. Tests were written first: 13 of the 16 new tests failed on the source before this round, and three are controls. `test/stop.test.ts` grew from 17 to 27 tests and `test/transactions.test.ts` is new with 6. Suite: 107 → 123.
+
+| Promise | Test |
+| --- | --- |
+| A session returned while start is asking `canMasquerade` stays ended | `start adds the borrowed session… > leaves a session ended that was stopped while start was being checked` |
+| A sign-in the target makes while start is asking `canMasquerade` is kept | `…keeps the target's own sign-in made while start was being checked` |
+| Four starts on one target at once each get a working session | `…gives every masquerader a working session when several start on one target at once` |
+| Start answers 404 when the target was deleted while it was deciding | `…answers 404 when the target was deleted…` |
+| Eight stops of one session at once all answer 200, `onStop` once, session gone | `many stops at once on one target > all eight answer 200…` |
+| Eight masquerades of one target stopped at once all end, and the target's own session stays | `…eight masquerades of one target stopped at once all end, and only those` |
+| A begin that throws is tried again; one that keeps throwing fails closed | `stop when a step around the delete fails > tries again…`, `…fails closed when beginning the transaction keeps throwing` |
+| An `onStop` that throws on stop still clears the cookies and restores | `…still clears the cookies and restores the masquerader when onStop throws` |
+| A commit with no answer, then the session found gone, is logged | `…logs it when a commit that gave no answer leaves nobody to report onStop` |
+| Start-up refuses a database whose transaction can't run, and an adapter that gives none | `a database without transactions > stops start-up…` (2, on a standalone MongoDB) |
+| `allowNoTransactions` must be a boolean | `…refuses an allowNoTransactions that is not true or false` |
+| With `allowNoTransactions: true` a masquerade starts and stops on a standalone MongoDB | `allowNoTransactions: true > starts up, and a masquerade starts and stops without a transaction` |
+| With the start-up check skipped and no opt-out, start refuses and adds nothing, and stop fails closed | `start-up checks skipped on a database without transactions > …` (2) |
+
+What the overlap tests prove, and no more: the stop tests hold every request until all have signed in, then let them race, so the transaction's conflict and the retry are what keep the result right. The start tests hold start inside `canMasquerade` while one other change finishes, so they prove the fresh read, and the four-starts test proves the retry. Up to eight at once on one user is tested; more is not.
+
+Skipped, with why: a sign-in through Payload's own login at the same moment as a Return. Masq's transaction doesn't cover it, so it is written as a known limit in the README and CHANGELOG with no test. The per-request check without a transaction has no test of its own; it goes through the same `revoke` that the stop test covers. A read or write that throws inside start has no test; start's catch is one block around `addSession`. Postgres and SQLite are not run, the start-up check included. Real outages are simulated by making one adapter call throw.
+
+## 2026-11-26: stop deletes in a transaction, fails closed and reports `expired` accurately (K810)
+
+A security fix. New file `test/stop.test.ts`, written first: 11 of its 17 tests failed on 0.1.2, and the other six are controls that passed before and after. Three older tests expected `expired: true` for a session that was alive, and now expect `false` and the session ended: two in `test/recheck.test.ts` and one in `test/masq.test.ts`. Suite: 90 → 107.
+
+| Promise | Test |
+| --- | --- |
+| A sign-in the target makes while stop is running is kept | `stop removes the borrowed session in a transaction > keeps the target's own sign-in…` |
+| Four stops at once report `onStop` once, with and without the state cookie, and each may restore | `…reports onStop once when several stops arrive at once` (2) |
+| A failed delete: 500, `ok: false`, all cookies cleared, no restore, login redirect, no `onStop`, an error log | `stop fails closed… > signs the browser out…` (3: with the state cookie, without it, state cookie and no token) |
+| `expired: false` when state and token match | `onStop's expired flag > is false when the state cookie and the borrowed token match` |
+| A mismatched token beside the state cookie: the named session ends, `expired: false`, the other session is untouched (the target's own, another masquerader's, another target's) | `onStop's expired flag > is false when…` (3) |
+| `expired: true` when the named session had ended, whatever else signs in | `…is true when the session the state cookie names has ended…` |
+| No state cookie: the claim names the masquerader, `expired: false`, `restored: false` | `…is false, with the masquerader from the claim…` |
+| A token past its hour reports `expired: true` | `…is true when the borrowed token has run out` (a one-second masquerade and a real wait) |
+| The browser lost the token: an alive session is ended (`false`), a gone one reports `true` | `…lost the borrowed token…` (2), `masquerade refusals > reports a borrowed session that had already ended…` |
+| A state cookie with no session id still ends a matching session, and on a mismatch ends nothing and doesn't say expired | `a state cookie issued before it carried the session id > …` (2) |
+
+Skipped: the fail-closed case for a read that throws. (This note first said begin, read, write and commit share one catch. That was wrong for begin, which sat outside the retry loop until the review round below.) A non-overlapping repeat of stop reporting `onStop` twice is a known limit, written in the CHANGELOG, with no test. Not covered here and for the lead: Postgres and SQLite, where the id from the state cookie is turned into a number and that conversion has no test.
 
 ## 2026-11-26: borrowed sessions are rechecked on every request (K807)
 

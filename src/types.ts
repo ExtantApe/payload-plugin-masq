@@ -32,7 +32,12 @@ export type MasqStopArgs = {
   req: PayloadRequest
   masqueraderId: string
   targetId: string
-  /** The borrowed session had already ended (expired or signed out). */
+  /**
+   * The borrowed session had already ended before this stop: its hour ran out, or it was signed out or revoked.
+   * `false` when this stop ended it, and also when a state cookie from 0.1.7 or earlier did not match the session
+   * in use and nothing was ended. Such a cookie names no session, so for one of those this is `true` only once its
+   * hour has run out.
+   */
   expired: boolean
   /** The masquerader's own session was restored. */
   restored: boolean
@@ -84,6 +89,13 @@ export type MasqPluginOptions = {
    * it runs once per request while masquerading.
    */
   recheck?: (args: MasqRecheckArgs) => unknown
+  /**
+   * Run on a database that has no transactions. Unsafe when requests overlap: a start or a stop can then undo
+   * another one's change to the same user's sessions, so an ended borrowed session can come back and a sign-in
+   * can be lost. Without it, Masq refuses to start when a transaction can't be run, and refuses to start or
+   * end a borrowed session without one. Default false.
+   */
+  allowNoTransactions?: boolean
   onStart?: (args: MasqStartArgs) => void | Promise<void>
   onStop?: (args: MasqStopArgs) => void | Promise<void>
   enabled?: boolean
@@ -108,4 +120,9 @@ export type MasqState = {
   at: string
   /** Borrowed session ends (ISO). */
   until: string
+  /**
+   * Id of the borrowed session, so stop ends exactly the session this state was issued with. Missing on a cookie
+   * issued by an older version.
+   */
+  sid?: string
 }
