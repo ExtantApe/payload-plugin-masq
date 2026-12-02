@@ -6,6 +6,7 @@ import React from 'react'
 import { mayMasquerade } from '../access.js'
 import { MasqueradeSearch, QuickMasquerade } from '../client/MasqueradeSearch.js'
 import { isMasquerading, masqOptions } from '../state.js'
+import { DEFAULT_LOGGED_HINT, pickText } from '../text.js'
 import type { MasqUser } from '../types.js'
 
 /** The Masquerade area (/admin/masquerade): quick "Masquerade as…" and a user search, for people allowed to masquerade. */
@@ -17,6 +18,10 @@ export async function MasqueradeView({ initPageResult, params, searchParams }: A
   // Not while masquerading: there is no nesting.
   const nested = isMasquerading(payload, req.headers)
   const allowed = Boolean(user && !nested && (await mayMasquerade(opts, 'start', { payload, user })))
+  const language = req.i18n?.language
+  const notice = pickText(opts.notice, language)
+  const hint = opts.loggedHint === false ? null : opts.loggedHint !== undefined ? pickText(opts.loggedHint, language) : opts.onStart || opts.onStop ? DEFAULT_LOGGED_HINT : null
+  const describedBy = [notice ? 'masq-notice' : '', hint ? 'masq-hint' : ''].filter(Boolean).join(' ') || undefined
   return (
     <DefaultTemplate
       i18n={req.i18n}
@@ -38,7 +43,21 @@ export async function MasqueradeView({ initPageResult, params, searchParams }: A
               {opts.readOnly ? ', read-only: you can look everywhere they can, but not create, change or delete anything' : ''}. Find them below, or open their
               account and use “Masquerade as this user”. A banner takes you back to your own account.
             </p>
-            <QuickMasquerade apiPath={`${opts.apiRoute}/${opts.collection}`} requireReason={opts.requireReason} />
+            {notice && (
+              <div
+                id="masq-notice"
+                role="note"
+                style={{ maxWidth: 680, marginBottom: 'calc(var(--base) * 1.5)', padding: 'var(--base)', border: '1px solid var(--theme-elevation-400)', borderRadius: 4, background: 'var(--theme-elevation-50)', color: 'var(--theme-text)' }}
+              >
+                {notice}
+              </div>
+            )}
+            {hint && (
+              <p id="masq-hint" style={{ maxWidth: 680, marginTop: 0, marginBottom: 'calc(var(--base) * 1.5)', color: 'var(--theme-text)', fontWeight: 600 }}>
+                {hint}
+              </p>
+            )}
+            <QuickMasquerade apiPath={`${opts.apiRoute}/${opts.collection}`} requireReason={opts.requireReason} describedBy={describedBy} />
             <h2 style={{ marginTop: 'calc(var(--base) * 2)' }}>Find a user</h2>
             <MasqueradeSearch apiPath={`${opts.apiRoute}/${opts.collection}`} adminRoute={opts.adminRoute} collection={opts.collection} requireReason={opts.requireReason} />
           </>

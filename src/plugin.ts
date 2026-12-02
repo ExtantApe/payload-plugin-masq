@@ -50,6 +50,8 @@ export const masqPlugin =
       onStart: options.onStart,
       onStop: options.onStop,
       recheck: options.recheck,
+      notice: options.notice,
+      loggedHint: options.loggedHint,
       allowNoTransactions: options.allowNoTransactions ?? false,
       apiRoute: config.routes?.api ?? '/api',
       adminRoute,
@@ -65,6 +67,11 @@ export const masqPlugin =
     if (options.readOnly !== undefined && typeof options.readOnly !== 'boolean') throw new Error('payload-plugin-masq: readOnly must be true or false')
     if (options.allowNoTransactions !== undefined && typeof options.allowNoTransactions !== 'boolean')
       throw new Error('payload-plugin-masq: allowNoTransactions must be true or false')
+    for (const name of ['notice', 'loggedHint'] as const) {
+      const v = options[name]
+      const ok = v === undefined || (name === 'loggedHint' && v === false) || typeof v === 'string' || (typeof v === 'object' && v !== null && Object.values(v).every((x) => typeof x === 'string'))
+      if (!ok) throw new Error(`payload-plugin-masq: ${name} must be a string or an object of strings by language code${name === 'loggedHint' ? ' (or false)' : ''}`)
+    }
     const components = config.admin?.components ?? {}
     const globals = resolved.readOnly
       ? (config.globals ?? []).map((g) => ({
