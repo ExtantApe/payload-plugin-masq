@@ -352,12 +352,22 @@ describe('Masquerade view notice and logged hint', () => {
     }
   })
 
-  it('shows the default logged hint only when onStart or onStop is set', async () => {
-    m().onStop = () => undefined
+  it('shows the default logged hint when onStart is set', async () => {
+    m().onStart = () => undefined
     const out = await view()
     expect(out).toContain('id="masq-hint"')
     expect(out).toContain('This session is logged.')
     expect(out).toContain('aria-describedby="masq-hint"')
+  })
+
+  it('does not show the default logged hint when only onStop is set', async () => {
+    m().onStart = undefined
+    m().onStop = () => undefined
+    const out = await view()
+    expect(out).not.toContain('masq-hint')
+    expect(out).not.toContain('This session is logged.')
+    m().loggedHint = 'Stops are recorded.'
+    expect(await view()).toContain('Stops are recorded.')
   })
 
   it('lets the host reword the hint, show it without hooks, or hide it', async () => {

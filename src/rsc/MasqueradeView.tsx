@@ -20,7 +20,7 @@ export async function MasqueradeView({ initPageResult, params, searchParams }: A
   const allowed = Boolean(user && !nested && (await mayMasquerade(opts, 'start', { payload, user })))
   const language = req.i18n?.language
   const notice = pickText(opts.notice, language)
-  const hint = opts.loggedHint === false ? null : opts.loggedHint !== undefined ? pickText(opts.loggedHint, language) : opts.onStart || opts.onStop ? DEFAULT_LOGGED_HINT : null
+  const hint = opts.loggedHint === false ? null : opts.loggedHint !== undefined ? pickText(opts.loggedHint, language) : opts.onStart ? DEFAULT_LOGGED_HINT : null
   const describedBy = [notice ? 'masq-notice' : '', hint ? 'masq-hint' : ''].filter(Boolean).join(' ') || undefined
   return (
     <DefaultTemplate

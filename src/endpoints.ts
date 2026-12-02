@@ -114,24 +114,34 @@ export const startEndpoint: Endpoint = {
       throw new APIError('The masquerade could not be started. Try again.', 500, undefined, true)
     }
     if (!sid) throw new APIError('User not found.', 404, undefined, true)
-    // As Payload's own sign-in leaves the user it hands to hooks.
-    target.collection = opts.collection
-    target._strategy = 'local-jwt'
-    const { token } = await jwtSign({
-      // Marked as borrowed, so it stays read-only and can't be refreshed even without the state cookie.
-      fieldsToSign: { ...getFieldsToSign({ collectionConfig, email: String(target.email ?? ''), sid, user: target as never }), [BORROWED_CLAIM]: String(user.id) },
-      secret: req.payload.secret,
-      tokenExpiration: opts.duration,
-    })
-    const now = Date.now()
-    const state = { by: String(user.id), as: String(target.id), at: new Date(now).toISOString(), until: new Date(now + opts.duration * 1000).toISOString(), sid }
-    await opts.onStart?.({ req, masquerader: user, target, reason })
-    return json({ ok: true, redirect: opts.startPath }, [
-      cookie(req.payload, opts.collection, tokenCookie(req), token, opts.duration),
-      // The masquerader's own token goes back only to the stop endpoint.
-      cookie(req.payload, opts.collection, RETURN_COOKIE, own, STATE_SECONDS, `${opts.apiRoute}/${opts.collection}/masq/stop`),
-      cookie(req.payload, opts.collection, STATE_COOKIE, encodeState(req.payload.secret, state), STATE_SECONDS),
-    ])
+    // Anything that fails from here on has handed out nothing, so the session added above must not stay behind.
+    try {
+      // As Payload's own sign-in leaves the user it hands to hooks.
+      target.collection = opts.collection
+      target._strategy = 'local-jwt'
+      const { token } = await jwtSign({
+        // Marked as borrowed, so it stays read-only and can't be refreshed even without the state cookie.
+        fieldsToSign: { ...getFieldsToSign({ collectionConfig, email: String(target.email ?? ''), sid, user: target as never }), [BORROWED_CLAIM]: String(user.id) },
+        secret: req.payload.secret,
+        tokenExpiration: opts.duration,
+      })
+      const now = Date.now()
+      const state = { by: String(user.id), as: String(target.id), at: new Date(now).toISOString(), until: new Date(now + opts.duration * 1000).toISOString(), sid }
+      await opts.onStart?.({ req, masquerader: user, target, reason })
+      return json({ ok: true, redirect: opts.startPath }, [
+        cookie(req.payload, opts.collection, tokenCookie(req), token, opts.duration),
+        // The masquerader's own token goes back only to the stop endpoint.
+        cookie(req.payload, opts.collection, RETURN_COOKIE, own, STATE_SECONDS, `${opts.apiRoute}/${opts.collection}/masq/stop`),
+        cookie(req.payload, opts.collection, STATE_COOKIE, encodeState(req.payload.secret, state), STATE_SECONDS),
+      ])
+    } catch (err) {
+      try {
+        await revoke(req.payload, opts.collection, target.id, sid)
+      } catch (revokeErr) {
+        req.payload.logger.error({ err: revokeErr, masqueraderId: String(user.id), targetId: String(target.id), msg: 'payload-plugin-masq: a masquerade failed to start and its borrowed session could not be removed; it ends with its hour.' })
+      }
+      throw err
+    }
   },
 }
 
