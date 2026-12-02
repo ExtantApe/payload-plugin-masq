@@ -107,6 +107,15 @@ Built for support and troubleshooting.
 - Never as yourself, no nesting, no public endpoints: masquerading needs a signed-in user the
   rules allow.
 
+## Upgrading from 0.1.7
+
+Masq now needs a database with transactions and checks for one at start-up. On MongoDB that
+means a replica set. A host that can't run them sets `allowNoTransactions: true`, which is
+unsafe when requests overlap. On a standalone MongoDB, also set `transactionOptions: false` on
+the adapter. A masquerade started on 0.1.7 or earlier (at most 24 hours old) that is still open
+after the upgrade can't be matched to its session. For that one, Return ends nothing and
+reports `expired: false` until its hour is over.
+
 ## Upgrading from 0.1.4
 
 Nothing to run. After upgrading, start your app once and check that it starts. If it refuses
