@@ -107,6 +107,15 @@ Built for support and troubleshooting.
 - Never as yourself, no nesting, no public endpoints: masquerading needs a signed-in user the
   rules allow.
 
+## Upgrading from 0.1.7
+
+Masq now needs a database with transactions and checks for one at start-up. On MongoDB that
+means a replica set. A host that can't run them sets `allowNoTransactions: true`, which is
+unsafe when requests overlap. On a standalone MongoDB, also set `transactionOptions: false` on
+the adapter. A masquerade started on 0.1.7 or earlier (at most 24 hours old) that is still open
+after the upgrade can't be matched to its session. For that one, Return ends nothing and
+reports `expired: false` until its hour is over.
+
 ## Upgrading from 0.1.4
 
 Nothing to run. After upgrading, start your app once and check that it starts. If it refuses
@@ -253,9 +262,45 @@ canMasquerade: ({ user, target, phase }) => {
 | `adminView` | `true` | Masquerade area and nav link. |
 | `listColumn` | `true` | Masquerade column in the users list (added to `defaultColumns`). |
 | `allowNoTransactions` | `false` | Start on a database that can't run transactions. Unsafe when requests overlap: see the limits above. |
+| `notice` | none | A note shown above the user search on the Masquerade view, in your own words. Plain text (no HTML), or one string per language code such as `{ en: '…', fr: '…' }`, picked by the admin's language. |
+| `loggedHint` | `'This session is logged.'` | The line on the Masquerade view that says the session is logged. Shown by default only when you set `onStart`, because Masq writes no log itself and `onStop` doesn't run on a timeout, a fail-closed stop or a throw. Give your own wording (a string, or one per language code) to show it either way, or `false` to hide it. |
 | `recheck` | | `({ payload, req, masquerader, target }) => boolean`, asked on every request a borrowed session makes, after `canMasquerade` with `phase: 'recheck'`. Only exactly `true` keeps the session; anything else, or a throw, ends it. Use it for checks `canMasquerade` doesn't make, such as a deny list. `req.user` isn't set yet. |
 | `onStart`, `onStop` | | Audit hooks. `onStop` gets `revoked: true` when the per-request check ended the session. |
 | `enabled` | `true` | |
+
+## Notice and logged hint
+
+The Masquerade view can carry a note from you, and a line saying the session is logged:
+
+```ts
+masqPlugin({
+  canMasquerade,
+  onStart,
+  notice: 'Masquerade only for a support ticket. Note the ticket number as the reason.',
+  // loggedHint: 'Every masquerade is recorded.', // your wording
+  // loggedHint: false,                           // hide it
+})
+```
+
+Both show above the search, only to people who may masquerade. The notice is a labeled note
+(`role="note"`) and the hint is a paragraph, and the search box points at both with
+`aria-describedby`, so a screen reader reads them when focus lands in the box. They use the admin
+theme's text color on its own background, so they follow light and dark mode. Everything is
+rendered as text, so HTML in a string shows as typed.
+
+Masq doesn't log anything itself. The hint appears by default only when you set `onStart`, so it never promises a log that your site doesn't keep. If you pass `loggedHint` yourself,
+it shows whatever you have set. Both options must be a non-empty string or an object with at least one language code and a non-empty string for each (and `loggedHint` may be `false`). Start-up refuses an empty string, an array or an empty object, so an empty `loggedHint` can't hide the hint by accident.
+
+## `masqStateOf` reads the cookie only
+
+`masqStateOf(payload, headers)` and `masqueraderOf(req)` read Masq's signed state cookie and
+nothing else. A request that carries a borrowed session token without that cookie (a script or
+another client that was handed the token, for example) isn't seen by them: they answer no state
+and `null`. The token itself is still checked on every request, and read-only mode still applies
+to it, so it can't write. What it means for your site: don't use `masqueraderOf` alone to decide
+who made a change over an API. In an audit trail, also record the signed-in user, and use
+`assertNotMasquerading(payload, headers)` (which does look at the token) for your own server
+actions.
 
 ## Endpoints
 

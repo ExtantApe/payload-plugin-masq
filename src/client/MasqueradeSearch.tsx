@@ -19,7 +19,7 @@ async function start(apiPath: string, id: string, reason: string | null) {
 }
 
 /** "Masquerade as…": type a name, pick a suggestion (or press Enter for the first), and go. */
-export function QuickMasquerade({ apiPath, requireReason }: { apiPath: string; requireReason: boolean }) {
+export function QuickMasquerade({ apiPath, requireReason, describedBy }: { apiPath: string; requireReason: boolean; describedBy?: string }) {
   const [q, setQ] = useState('')
   const [reason, setReason] = useState('')
   const [options, setOptions] = useState<Row[]>([])
@@ -51,6 +51,7 @@ export function QuickMasquerade({ apiPath, requireReason }: { apiPath: string; r
       <input
         id="masq-quick"
         autoFocus
+        aria-describedby={describedBy}
         role="combobox"
         aria-expanded={options.length > 0}
         aria-controls="masq-quick-list"

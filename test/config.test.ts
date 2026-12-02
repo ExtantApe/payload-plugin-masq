@@ -76,3 +76,22 @@ describe('state and read-only edges', () => {
     expect(masqueraderOf({ payload: { secret } as never, headers: cookie })).toBe('a')
   })
 })
+
+describe('notice options', () => {
+  it('keeps a string or per-language notice and hint, and refuses anything else', () => {
+    const plugin = (o: object) => () => masqPlugin({ canMasquerade: () => true, ...o } as never)(base)
+    expect(plugin({})).not.toThrow()
+    expect(plugin({ notice: 'Hi', loggedHint: { en: 'Logged', fr: 'Journalisé' } })).not.toThrow()
+    expect(plugin({ loggedHint: false })).not.toThrow()
+    expect(plugin({ notice: false })).toThrow(/notice must be a non-empty string/)
+    expect(plugin({ notice: 5 })).toThrow(/notice must be a non-empty string/)
+    expect(plugin({ loggedHint: { en: 5 } })).toThrow(/loggedHint must be a non-empty string/)
+    for (const bad of ['', '   ', [], ['x'], {}, { en: '' }, { en: ' ' }, { en: 'ok', fr: '' }, { en: ['x'] }]) {
+      expect(plugin({ notice: bad })).toThrow(/notice must be a non-empty string/)
+      expect(plugin({ loggedHint: bad })).toThrow(/loggedHint must be a non-empty string/)
+    }
+    expect(plugin({ notice: false })).toThrow(/notice must be/)
+    const out = masqPlugin({ canMasquerade: () => true, notice: 'Hi' })(base) as Config
+    expect((out.custom!.masq as { notice: string }).notice).toBe('Hi')
+  })
+})

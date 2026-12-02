@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2026-12-02: the notice and the logged hint
+
+Suite: 226 tests with the first commit of this PR (9 of them new), 228 after the review fixes. Sources: the README section "Notice and logged hint", the option docs and the CHANGELOG entry.
+
+| Promise | Test |
+| --- | --- |
+| No notice and no hint by default, with nothing logging | `Masquerade view notice and logged hint > shows no notice and no hint by default…` |
+| A host notice shows as a labeled note above the search, as plain text | `… > shows the host notice as a labeled note…` |
+| A per-language notice is picked by language; blank or unusable values show nothing | `… > picks the notice by language…` |
+| The default hint shows when `onStart` is set | `… > shows the default logged hint when onStart is set` |
+| The default hint does not show when only `onStop` is set, because `onStop` doesn't run on a timeout, a fail-closed stop or a throw; a host string still shows | `… > does not show the default logged hint when only onStop is set` |
+| A host can reword the hint, show it without hooks, or hide it with `false` | `… > lets the host reword the hint…` |
+| Both are described together by the search box and neither shows to someone refused | `… > shows both, described together…` |
+| Start-up refuses a notice or hint that is an empty or blank string, an array, an empty object, or an object with a blank or non-string value, and keeps a good one | `notice options > keeps a string or per-language notice and hint…` |
+| When `onStart` throws, the start fails, no cookie is handed out and the borrowed session is removed from the target (it failed on the old code) | `start goes by the account found… > removes the borrowed session again when onStart throws…` |
+
+### Gaps added (review of 2026-12-02)
+
+- The `onStop`-only hint case, the strict start-up check and the `onStart` throw, each with the test above.
+
+### Gaps skipped (and why)
+
+- A revoke that itself fails while cleaning up after a throwing `onStart`: it is logged and the original error is rethrown, and the session ends with its hour. Making the revoke fail needs a fault-injecting database stand-in, and `test/retry.test.ts` already covers how `revoke` and its retries behave.
+- Contrast and layout of the notice in a live admin theme, and a screen reader: no browser test exists yet. The colors come from the admin theme's own variables.
+
 ## 2026-12-01: the transactional stop brought onto 0.1.7 (K810)
 
 Suite: 210 tests after the merge of main and the K810 branch, 217 after this pass. The two K810 entries below (2026-11-26) still describe the stop tests; this entry covers what changed on top of 0.1.7 and the retry rules they didn't pin.

@@ -5,6 +5,7 @@ import { BOOKKEEPING, ensureGuards, globalChangeGuard, globalReadOnlyGuard, noBo
 import { recheckStrategy } from './recheck.js'
 import { assertTransactions } from './revoke.js'
 import { sessionsOn } from './state.js'
+import { isValidText } from './text.js'
 import type { MasqPluginOptions, ResolvedMasqOptions } from './types.js'
 
 export { READ_ONLY_MESSAGE } from './guard.js'
@@ -50,6 +51,8 @@ export const masqPlugin =
       onStart: options.onStart,
       onStop: options.onStop,
       recheck: options.recheck,
+      notice: options.notice,
+      loggedHint: options.loggedHint,
       allowNoTransactions: options.allowNoTransactions ?? false,
       apiRoute: config.routes?.api ?? '/api',
       adminRoute,
@@ -65,6 +68,11 @@ export const masqPlugin =
     if (options.readOnly !== undefined && typeof options.readOnly !== 'boolean') throw new Error('payload-plugin-masq: readOnly must be true or false')
     if (options.allowNoTransactions !== undefined && typeof options.allowNoTransactions !== 'boolean')
       throw new Error('payload-plugin-masq: allowNoTransactions must be true or false')
+    for (const name of ['notice', 'loggedHint'] as const) {
+      const v = options[name]
+      const ok = v === undefined || (name === 'loggedHint' && v === false) || isValidText(v)
+      if (!ok) throw new Error(`payload-plugin-masq: ${name} must be a non-empty string or a non-empty object of non-empty strings by language code${name === 'loggedHint' ? ' (or false)' : ''}`)
+    }
     const components = config.admin?.components ?? {}
     const globals = resolved.readOnly
       ? (config.globals ?? []).map((g) => ({
