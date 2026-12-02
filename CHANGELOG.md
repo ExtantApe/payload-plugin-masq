@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.8 (2026-12-01)
 
-A security fix for Return. Upgrade when you can.
+**This is a security release.** It fixes how Return ends a borrowed session. Upgrade when you can.
+
+What a host must do: run on a database with transactions (see below). Nothing else changes in your
+config.
 
 Upgrading: Masq now needs a database with transactions and checks for one at start-up. On
 MongoDB that means a replica set. A host that can't run transactions sets
