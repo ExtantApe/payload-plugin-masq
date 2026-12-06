@@ -540,6 +540,24 @@ describe('start goes by the account found, however its id is spelled', () => {
     expect(await sessionsOf(admin)).toBe(sessions)
   })
 
+  it('removes the borrowed session again when onStart throws, and hands out no cookie', async () => {
+    const own = await signIn(admin)
+    const before = await sessionsOf(member)
+    const saved = masq().onStart
+    masq().onStart = () => {
+      throw new Error('audit store down')
+    }
+    let res: Response
+    try {
+      res = await rest('POST', `/users/${member.id}/masq`, own, {})
+    } finally {
+      masq().onStart = saved
+    }
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    expect(res.headers.getSetCookie()).toEqual([])
+    expect(await sessionsOf(member)).toBe(before)
+  })
+
   it.each(spellings)('records the found id for a target spelled in %s, and Return ends the borrowed session', async (_name, spell) => {
     const own = await signIn(admin)
     const id = spell(member.id)

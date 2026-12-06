@@ -3,7 +3,7 @@ import type { MongoMemoryReplSet } from 'mongodb-memory-server'
 import { buildConfig, createLocalReq, getPayload, handleEndpoints, type Payload, type PayloadRequest, type SanitizedConfig } from 'payload'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { masqPlugin, STATE_COOKIE, type MasqPermissionArgs } from '../src/index.js'
 import { encodeState } from '../src/state.js'
@@ -313,5 +313,77 @@ describe('Server Components ask with the right phase', () => {
     const out = await render(jar, member)
     expect(out.banner).toContain('You’re masquerading as <strong>Bea Admin</strong>')
     expect(out.banner).not.toContain('no longer')
+  })
+})
+
+describe('Masquerade view notice and logged hint', () => {
+  type Mut = { notice?: unknown; loggedHint?: unknown; onStart?: unknown; onStop?: unknown }
+  const m = () => payload.config.custom!.masq as Mut
+  const saved = {} as Mut
+  beforeEach(() => Object.assign(saved, { notice: m().notice, loggedHint: m().loggedHint, onStart: m().onStart, onStop: m().onStop }))
+  afterEach(() => Object.assign(m(), saved))
+  const view = async (jar?: Jar) => (await render(jar ?? (await signIn(admin)))).view
+
+  it('shows no notice and no hint by default, with nothing logging', async () => {
+    const out = await view()
+    expect(out).not.toContain('masq-notice')
+    expect(out).not.toContain('masq-hint')
+    expect(out).not.toContain('aria-describedby')
+    expect(out).toContain('Find a user')
+  })
+
+  it('shows the host notice as a labeled note above the search, as plain text', async () => {
+    m().notice = 'Use this for support tickets only. <script>x</script>'
+    const out = await view()
+    expect(out).toContain('id="masq-notice"')
+    expect(out).toContain('role="note"')
+    expect(out).toContain('Use this for support tickets only. &lt;script&gt;x&lt;/script&gt;')
+    expect(out).not.toContain('<script>')
+    expect(out.indexOf('masq-notice')).toBeLessThan(out.indexOf('id="masq-quick"'))
+    expect(out).toContain('aria-describedby="masq-notice"')
+  })
+
+  it('picks the notice by language, and shows nothing for a blank or unusable one', async () => {
+    m().notice = { fr: 'Bonjour', en: 'Hello there' }
+    expect(await view()).toContain('Hello there')
+    for (const v of ['', '  ', {}, 5]) {
+      m().notice = v
+      expect(await view()).not.toContain('masq-notice')
+    }
+  })
+
+  it('shows the default logged hint when onStart is set', async () => {
+    m().onStart = () => undefined
+    const out = await view()
+    expect(out).toContain('id="masq-hint"')
+    expect(out).toContain('This session is logged.')
+    expect(out).toContain('aria-describedby="masq-hint"')
+  })
+
+  it('does not show the default logged hint when only onStop is set', async () => {
+    m().onStart = undefined
+    m().onStop = () => undefined
+    const out = await view()
+    expect(out).not.toContain('masq-hint')
+    expect(out).not.toContain('This session is logged.')
+    m().loggedHint = 'Stops are recorded.'
+    expect(await view()).toContain('Stops are recorded.')
+  })
+
+  it('lets the host reword the hint, show it without hooks, or hide it', async () => {
+    m().loggedHint = 'Every masquerade is recorded.'
+    expect(await view()).toContain('Every masquerade is recorded.')
+    m().onStart = () => undefined
+    m().loggedHint = false
+    expect(await view()).not.toContain('masq-hint')
+  })
+
+  it('shows both, described together, and shows neither to someone refused', async () => {
+    m().notice = 'Be careful.'
+    m().loggedHint = 'Logged.'
+    expect(await view()).toContain('aria-describedby="masq-notice masq-hint"')
+    const refused = await view(await signIn(member))
+    expect(refused).not.toContain('Be careful.')
+    expect(refused).not.toContain('Logged.')
   })
 })

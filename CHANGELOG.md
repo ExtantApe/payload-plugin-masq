@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+Added: a `notice` option puts your own note above the user search on the Masquerade view, and a
+`loggedHint` option controls a line saying the session is logged. Both take plain text or one
+string per language code. With no `notice` nothing is added. The logged line shows by default only
+when `onStart` is set (`onStop` doesn't run on a timeout, a fail-closed stop or a throw, so it doesn't count), `loggedHint: false` hides it, and a string shows it either way.
+The search box points at both with `aria-describedby`. The README now says that `masqStateOf` and
+`masqueraderOf` read the state cookie only. Start-up now refuses a `notice` or `loggedHint` that is an
+empty or blank string, an array, an empty object or an object with a blank or non-string value, so an
+empty `loggedHint` can't hide the hint by accident. When `onStart` throws, the borrowed session is
+removed from the target again (it stayed in the target's sessions until its hour ended).
+
+Tested: the full suite, the typecheck and the leak check. New tests cover no notice (default), a
+custom notice (escaped as text, above the search), the language pick, blank and invalid values, the
+default hint with `onStart` and with only `onStop`, strict start-up checks, a throwing `onStart` leaving no session, a custom and a hidden hint, and nothing shown to someone
+refused. Not tested: a host app, a real browser, a screen reader, and contrast in a live admin theme.
+
 ## 0.1.8 (2026-12-01)
 
 **This is a security release.** It fixes how Return ends a borrowed session. Upgrade when you can.

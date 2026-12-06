@@ -1,5 +1,7 @@
 import type { Payload, PayloadRequest } from 'payload'
 
+import type { MasqText } from './text.js'
+
 /** A user document of the masquerade collection (any auth collection). */
 export type MasqUser = { id: number | string; email?: string | null } & Record<string, unknown>
 
@@ -83,6 +85,17 @@ export type MasqPluginOptions = {
   /** Add the "Masquerade" view (admin-only user search) and its nav link. Default true. */
   adminView?: boolean
   /**
+   * A notice shown above the user search on the Masquerade view, for your own words about when to use it. Plain text
+   * only (no HTML), or one string per language code, picked by the admin's language. Default: none.
+   */
+  notice?: MasqText
+  /**
+   * The line on the Masquerade view that says the session is logged. Plain text, or one string per language code.
+   * Default: "This session is logged.", shown only when you set `onStart` or `onStop`, because Masq logs nothing
+   * itself. Set your own wording to show it regardless, or `false` to hide it.
+   */
+  loggedHint?: MasqText | false
+  /**
    * An extra check run after `canMasquerade` (asked with `phase: 'recheck'`) on every request a borrowed session makes. Only an
    * answer of exactly `true` keeps the session; anything else, a thrown error included, ends it.
    * Use it for rules that don't belong in `canMasquerade`, such as a deny list. Keep it cheap:
@@ -101,8 +114,8 @@ export type MasqPluginOptions = {
   enabled?: boolean
 }
 
-export type ResolvedMasqOptions = Required<Omit<MasqPluginOptions, 'onStart' | 'onStop' | 'startPath' | 'recheck'>> &
-  Pick<MasqPluginOptions, 'onStart' | 'onStop' | 'recheck'> & {
+export type ResolvedMasqOptions = Required<Omit<MasqPluginOptions, 'onStart' | 'onStop' | 'startPath' | 'recheck' | 'notice' | 'loggedHint'>> &
+  Pick<MasqPluginOptions, 'onStart' | 'onStop' | 'recheck' | 'notice' | 'loggedHint'> & {
     startPath: string
     apiRoute: string
     adminRoute: string
