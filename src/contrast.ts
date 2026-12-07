@@ -2,7 +2,7 @@
  * Colors for the banner and its Return button, and the WCAG 2.2 AA check they have to pass.
  *
  * The banner reads four CSS variables, each with a fallback chain: `--masq-*`, then Color Theory's `--palette-*`
- * token, then Payload's `--theme-*` token, then a fixed hex. Masq doesn't import Color Theory; only the token names
+ * token, then a fixed hex. Masq doesn't import Color Theory; only the token names
  * are shared. A host that supplies hex colors through the `bannerColors` option has them checked at start-up.
  */
 
@@ -98,14 +98,14 @@ export function assertBannerColors(colors: unknown): void {
   }
 }
 
-const chain = (masq: string, palette: string, theme: string, hex: string) => `var(${masq}, var(${palette}, var(${theme}, ${hex})))`
+const chain = (masq: string, palette: string, hex: string) => `var(${masq}, var(${palette}, ${hex}))`
 
-/** The banner's colors as CSS values: `--masq-*`, then Color Theory, then Payload, then the fixed hex. */
+/** The banner's colors as CSS values: `--masq-*`, then Color Theory, then the fixed hex. */
 export const BANNER_VARS = {
-  background: chain('--masq-banner-bg', '--palette-primary', '--theme-elevation-1000', DEFAULT_BANNER_COLORS.background),
-  text: chain('--masq-banner-text', '--palette-on-primary', '--theme-elevation-0', DEFAULT_BANNER_COLORS.text),
-  buttonBackground: chain('--masq-button-bg', '--palette-surface', '--theme-elevation-0', DEFAULT_BANNER_COLORS.buttonBackground),
-  buttonText: chain('--masq-button-text', '--palette-text', '--theme-elevation-1000', DEFAULT_BANNER_COLORS.buttonText),
+  background: chain('--masq-banner-bg', '--palette-primary', DEFAULT_BANNER_COLORS.background),
+  text: chain('--masq-banner-text', '--palette-on-primary', DEFAULT_BANNER_COLORS.text),
+  buttonBackground: chain('--masq-button-bg', '--palette-surface', DEFAULT_BANNER_COLORS.buttonBackground),
+  buttonText: chain('--masq-button-text', '--palette-text', DEFAULT_BANNER_COLORS.buttonText),
 } as const
 
 const decl = (s: MasqBannerColorSet) =>

@@ -3,18 +3,17 @@
 ## Unreleased
 
 Added: the banner and its Return button take their colors from `--masq-*` CSS variables, which fall back to
-Color Theory's `--palette-*` tokens, then Payload's `--theme-*` tokens, then the old dark red and white. A
+Color Theory's `--palette-*` tokens, then the old dark red and white. A
 site with neither looks as before. A new `bannerColors` option takes hex colors for light and dark, and checks
 them against WCAG 2.2 AA at start-up: 4.5:1 for the banner text and the button text, 3:1 for the button
 against the banner. A set that fails, or isn't a plain hex color, stops Payload from starting, and is never
 replaced by the defaults. `contrastRatio`, `bannerColorProblems`, `assertBannerColors` and
-`DEFAULT_BANNER_COLORS` are exported. On a site without Color Theory, the banner in the admin now follows
-Payload's admin theme (inverse colors) instead of dark red.
+`DEFAULT_BANNER_COLORS` are exported.
 
 Tested: the full suite, the typecheck and the leak check. New tests cover the contrast math against known
 values, the default colors in light and dark, the variable chains in the banner and the button, passing and
 failing sets, hex-only values, the CSS written for light and dark, and nothing written for a failing set.
-Not tested: a live Color Theory site, a real browser, a screen reader, and the contrast of Payload's and Color
+Not tested: a live Color Theory site, a real browser, a screen reader, and the contrast of Color
 Theory's own tokens (Masq can't read them).
 
 Added: a `notice` option puts your own note above the user search on the Masquerade view, and a

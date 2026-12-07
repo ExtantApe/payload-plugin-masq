@@ -273,14 +273,14 @@ canMasquerade: ({ user, target, phase }) => {
 
 The banner and its Return button read four CSS variables. Each one falls back through the same chain:
 
-| Part | Your variable | Then Color Theory | Then Payload | Then |
-|---|---|---|---|---|
-| Banner background | `--masq-banner-bg` | `--palette-primary` | `--theme-elevation-1000` | `#7c2d12` |
-| Banner text | `--masq-banner-text` | `--palette-on-primary` | `--theme-elevation-0` | `#ffffff` |
-| Button background | `--masq-button-bg` | `--palette-surface` | `--theme-elevation-0` | `#ffffff` |
-| Button text | `--masq-button-text` | `--palette-text` | `--theme-elevation-1000` | `#7c2d12` |
+| Part | Your variable | Then Color Theory | Then |
+|---|---|---|---|
+| Banner background | `--masq-banner-bg` | `--palette-primary` | `#7c2d12` |
+| Banner text | `--masq-banner-text` | `--palette-on-primary` | `#ffffff` |
+| Button background | `--masq-button-bg` | `--palette-surface` | `#ffffff` |
+| Button text | `--masq-button-text` | `--palette-text` | `#7c2d12` |
 
-On a site with Color Theory, the banner takes the brand fill and the text Color Theory pairs with it, and follows its light and dark mode. Color Theory checks those pairs itself. Without it, the banner follows Payload's admin theme. With neither, it is white on dark red.
+On a site with Color Theory, the banner takes the brand fill and the text Color Theory pairs with it, and follows its light and dark mode. Color Theory checks those pairs itself. Without it, the banner is white on dark red, the same as before.
 
 To restyle the banner, set the variables in your own CSS. Set them as a set, because a banner color from one source and a text color from another can fail contrast:
 

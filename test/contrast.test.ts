@@ -54,11 +54,11 @@ describe('default banner colors, the last fallback in every chain', () => {
 })
 
 describe('the CSS variable chains', () => {
-  it('read --masq-*, then Color Theory, then Payload, then the hex', () => {
-    expect(BANNER_VARS.background).toBe('var(--masq-banner-bg, var(--palette-primary, var(--theme-elevation-1000, #7c2d12)))')
-    expect(BANNER_VARS.text).toBe('var(--masq-banner-text, var(--palette-on-primary, var(--theme-elevation-0, #ffffff)))')
-    expect(BANNER_VARS.buttonBackground).toBe('var(--masq-button-bg, var(--palette-surface, var(--theme-elevation-0, #ffffff)))')
-    expect(BANNER_VARS.buttonText).toBe('var(--masq-button-text, var(--palette-text, var(--theme-elevation-1000, #7c2d12)))')
+  it('read --masq-*, then Color Theory, then the hex', () => {
+    expect(BANNER_VARS.background).toBe('var(--masq-banner-bg, var(--palette-primary, #7c2d12))')
+    expect(BANNER_VARS.text).toBe('var(--masq-banner-text, var(--palette-on-primary, #ffffff))')
+    expect(BANNER_VARS.buttonBackground).toBe('var(--masq-button-bg, var(--palette-surface, #ffffff))')
+    expect(BANNER_VARS.buttonText).toBe('var(--masq-button-text, var(--palette-text, #7c2d12))')
   })
 
   it('reach the return button', () => {

@@ -261,12 +261,12 @@ describe('Server Components render for an allowed admin', () => {
     expect(out.banner).not.toContain('ended')
   })
 
-  it('the banner reads --masq-* colors with Color Theory and Payload fallbacks, and writes host colors only as checked hex', async () => {
+  it('the banner reads --masq-* colors with Color Theory fallbacks, and writes host colors only as checked hex', async () => {
     const jar = await masquerade(member)
     const plain = (await render(jar, member)).banner
     expect(plain).toContain('data-masq-banner=""')
-    expect(plain).toContain('var(--masq-banner-bg, var(--palette-primary, var(--theme-elevation-1000, #7c2d12)))')
-    expect(plain).toContain('var(--masq-button-bg, var(--palette-surface, var(--theme-elevation-0, #ffffff)))')
+    expect(plain).toContain('var(--masq-banner-bg, var(--palette-primary, #7c2d12))')
+    expect(plain).toContain('var(--masq-button-bg, var(--palette-surface, #ffffff))')
     expect(plain).not.toContain('<style>')
     const m = opts() as unknown as { bannerColors?: unknown }
     try {
