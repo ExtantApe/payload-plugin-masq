@@ -261,6 +261,26 @@ describe('Server Components render for an allowed admin', () => {
     expect(out.banner).not.toContain('ended')
   })
 
+  it('the banner reads --masq-* colors with Color Theory and Payload fallbacks, and writes host colors only as checked hex', async () => {
+    const jar = await masquerade(member)
+    const plain = (await render(jar, member)).banner
+    expect(plain).toContain('data-masq-banner=""')
+    expect(plain).toContain('var(--masq-banner-bg, var(--palette-primary, var(--theme-elevation-1000, #7c2d12)))')
+    expect(plain).toContain('var(--masq-button-bg, var(--palette-surface, var(--theme-elevation-0, #ffffff)))')
+    expect(plain).not.toContain('<style>')
+    const m = opts() as unknown as { bannerColors?: unknown }
+    try {
+      m.bannerColors = { light: { background: '#1e3a5f', text: '#ffffff', buttonBackground: '#ffffff', buttonText: '#1e3a5f' } }
+      const themed = (await render(jar, member)).banner
+      expect(themed).toContain('<style>[data-masq-banner]{--masq-banner-bg:#1e3a5f;')
+      expect(themed).toContain('[data-theme="dark"] [data-masq-banner]{--masq-banner-bg:#1e3a5f;')
+      m.bannerColors = { light: { background: '#1e3a5f', text: '#8a9bb0', buttonBackground: '#ffffff', buttonText: '#1e3a5f' } }
+      expect((await render(jar, member)).banner).not.toContain('<style>')
+    } finally {
+      delete m.bannerColors
+    }
+  })
+
   it('while masquerading: a banner naming the target, and no way to nest', async () => {
     const jar = await masquerade(admin2)
     const out = await render(jar, member)

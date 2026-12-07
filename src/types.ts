@@ -1,5 +1,6 @@
 import type { Payload, PayloadRequest } from 'payload'
 
+import type { MasqBannerColors } from './contrast.js'
 import type { MasqText } from './text.js'
 
 /** A user document of the masquerade collection (any auth collection). */
@@ -80,6 +81,13 @@ export type MasqPluginOptions = {
   startPath?: string
   /** Add the banner to the admin header. Default true. */
   adminBanner?: boolean
+  /**
+   * Hex colors for the banner and its Return button, for light and dark. Checked at start-up against WCAG 2.2 AA:
+   * 4.5:1 for the banner text and the button text, 3:1 for the button against the banner. A set that fails, or isn't
+   * hex, stops Payload from starting. Default: none, and the banner reads `--masq-*` variables that fall back to Color
+   * Theory's `--palette-*` tokens, then Payload's `--theme-*` tokens.
+   */
+  bannerColors?: MasqBannerColors
   /** Show a Masquerade column (button per row) in the users list by default. Default true. */
   listColumn?: boolean
   /** Add the "Masquerade" view (admin-only user search) and its nav link. Default true. */
@@ -114,8 +122,8 @@ export type MasqPluginOptions = {
   enabled?: boolean
 }
 
-export type ResolvedMasqOptions = Required<Omit<MasqPluginOptions, 'onStart' | 'onStop' | 'startPath' | 'recheck' | 'notice' | 'loggedHint'>> &
-  Pick<MasqPluginOptions, 'onStart' | 'onStop' | 'recheck' | 'notice' | 'loggedHint'> & {
+export type ResolvedMasqOptions = Required<Omit<MasqPluginOptions, 'onStart' | 'onStop' | 'startPath' | 'recheck' | 'notice' | 'loggedHint' | 'bannerColors'>> &
+  Pick<MasqPluginOptions, 'onStart' | 'onStop' | 'recheck' | 'notice' | 'loggedHint' | 'bannerColors'> & {
     startPath: string
     apiRoute: string
     adminRoute: string

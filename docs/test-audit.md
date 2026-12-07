@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2026-12-07: banner colors and the contrast check
+
+Suite: 244 tests with this change (16 new). Sources: the README section "Color Theory", the `bannerColors` option docs and the CHANGELOG entry.
+
+| Promise | Test |
+| --- | --- |
+| The contrast math follows WCAG | `contrast ratio > matches the WCAG reference values` |
+| The default colors pass AA in light and dark (4.5:1 text, 3:1 button) | `default banner colors … > pass WCAG 2.2 AA in light mode` and `… in dark mode` |
+| The default hex values are the end of every fallback chain | `… > are the hex values the CSS chains end in` |
+| The chains read `--masq-*`, then Color Theory, then Payload, then hex, on the banner and the button | `the CSS variable chains > …`, and `the banner reads --masq-* colors…` in `test/rsc.test.tsx` |
+| Passing host colors start; failing ones refuse to start, naming the pair and ratio | `colors a host supplies > keeps passing sets…`, `refuses text under 4.5:1…`, `refuses a button that blends…`, `accepts exactly the limits…` |
+| Only plain hex reaches the page; malformed options refuse | `… > refuses anything that is not a plain hex color…`, `refuses malformed options` |
+| Light and dark CSS is written, and nothing is written for a failing set (fail closed) | `… > writes CSS for light and dark…`, `writes nothing for a set that fails…` |
+
+### Gaps skipped (and why)
+
+- Contrast of Color Theory's and Payload's own tokens, which Masq can't read. Color Theory tests its pairs, and no browser test exists here yet.
+- A host's own `--masq-*` CSS variables. They are the host's CSS, so the host can check them, or pass `bannerColors` to have them checked.
+
 ## 2026-12-02: the notice and the logged hint
 
 Suite: 226 tests with the first commit of this PR (9 of them new), 228 after the review fixes. Sources: the README section "Notice and logged hint", the option docs and the CHANGELOG entry.
