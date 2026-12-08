@@ -3,7 +3,7 @@ import type { Payload } from 'payload'
 import React from 'react'
 
 import { mayMasquerade } from '../access.js'
-import { BANNER_VARS, bannerColorsCss, type MasqBannerColors } from '../contrast.js'
+import { bannerColorsCss, DEFAULT_BANNER_COLORS, type MasqBannerColors } from '../contrast.js'
 import { ReturnButton } from '../client/ReturnButton.js'
 import { masqOptions, masqStateOf } from '../state.js'
 import type { MasqUser } from '../types.js'
@@ -68,8 +68,8 @@ function Bar({ className, stopPath, children, colors }: { className?: string; st
         alignItems: 'center',
         justifyContent: 'center',
         padding: '0.6rem 1rem',
-        background: BANNER_VARS.background,
-        color: BANNER_VARS.text,
+        background: DEFAULT_BANNER_COLORS.background,
+        color: DEFAULT_BANNER_COLORS.text,
         fontSize: '0.9rem',
         boxShadow: '0 -2px 8px rgba(0,0,0,0.25)',
       }}

@@ -84,8 +84,9 @@ export type MasqPluginOptions = {
   /**
    * Hex colors for the banner and its Return button, for light and dark. Checked at start-up against WCAG 2.2 AA:
    * 4.5:1 for the banner text and the button text, 3:1 for the button against the banner. A set that fails, or isn't
-   * hex, stops Payload from starting. Default: none, and the banner reads `--masq-*` variables that fall back to Color
-   * Theory's `--palette-*` tokens, then a fixed dark red.
+   * hex, stops Payload from starting. The values are read once at start-up and the banner uses those copies. Default:
+   * none, and the banner is white on a fixed dark red. The banner reads no CSS variables, so this option is the way to
+   * give it a site's brand colors.
    */
   bannerColors?: MasqBannerColors
   /** Show a Masquerade column (button per row) in the users list by default. Default true. */

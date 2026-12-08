@@ -1,9 +1,10 @@
 /*
  * Colors for the banner and its Return button, and the WCAG 2.2 AA check they have to pass.
  *
- * The banner reads four CSS variables, each with a fallback chain: `--masq-*`, then Color Theory's `--palette-*`
- * token, then a fixed hex. Masq doesn't import Color Theory; only the token names
- * are shared. A host that supplies hex colors through the `bannerColors` option has them checked at start-up.
+ * The banner uses one complete set of four colors: the fixed set below, or a set the host passed in the
+ * `bannerColors` option, which is checked at start-up. It reads no CSS variables. A `var()` chain falls back one
+ * color at a time, so a site that defines some variables and not others, or gives one an invalid value, would get a
+ * banner color from one source and a text color from another, and nothing could check that pair.
  */
 
 export type MasqBannerColorSet = {
@@ -24,13 +25,13 @@ export type MasqBannerColors = {
   dark?: MasqBannerColorSet
 }
 
-/** The last fallback in each chain. These pass AA in light and dark, and a test keeps them honest. */
-export const DEFAULT_BANNER_COLORS: MasqBannerColorSet = {
+/** The colors used unless the host passes `bannerColors`. These pass AA, and a test keeps them honest. */
+export const DEFAULT_BANNER_COLORS: Readonly<MasqBannerColorSet> = Object.freeze({
   background: '#7c2d12',
   text: '#ffffff',
   buttonBackground: '#ffffff',
   buttonText: '#7c2d12',
-}
+})
 
 /** Minimum contrast for text (WCAG 1.4.3). */
 export const MIN_TEXT_CONTRAST = 4.5
@@ -83,44 +84,56 @@ export function bannerColorProblems(set: unknown): string[] {
   return out
 }
 
-/** Throws, naming the failing pair, when the banner colors are malformed or fail WCAG 2.2 AA. Refusing is the only outcome: a failing set is never used. */
-export function assertBannerColors(colors: unknown): void {
-  if (colors === undefined) return
-  if (!colors || typeof colors !== 'object' || Array.isArray(colors)) throw new Error('payload-plugin-masq: bannerColors must be an object with light and/or dark')
-  const c = colors as Record<string, unknown>
-  const extra = Object.keys(c).filter((k) => k !== 'light' && k !== 'dark')
-  if (extra.length) throw new Error(`payload-plugin-masq: bannerColors has no "${extra[0]}"; use light and dark`)
-  if (c.light === undefined && c.dark === undefined) throw new Error('payload-plugin-masq: bannerColors needs light, dark or both')
-  for (const mode of ['light', 'dark'] as const) {
-    if (c[mode] === undefined) continue
-    const problems = bannerColorProblems(c[mode])
-    if (problems.length) throw new Error(`payload-plugin-masq: bannerColors.${mode} refused: ${problems.join('; ')}`)
-  }
-}
-
-const chain = (masq: string, palette: string, hex: string) => `var(${masq}, var(${palette}, ${hex}))`
-
-/** The banner's colors as CSS values: `--masq-*`, then Color Theory, then the fixed hex. */
-export const BANNER_VARS = {
-  background: chain('--masq-banner-bg', '--palette-primary', DEFAULT_BANNER_COLORS.background),
-  text: chain('--masq-banner-text', '--palette-on-primary', DEFAULT_BANNER_COLORS.text),
-  buttonBackground: chain('--masq-button-bg', '--palette-surface', DEFAULT_BANNER_COLORS.buttonBackground),
-  buttonText: chain('--masq-button-text', '--palette-text', DEFAULT_BANNER_COLORS.buttonText),
-} as const
-
-const decl = (s: MasqBannerColorSet) =>
-  `--masq-banner-bg:${s.background};--masq-banner-text:${s.text};--masq-button-bg:${s.buttonBackground};--masq-button-text:${s.buttonText};`
+const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 
 /**
- * CSS for colors the host passed in. Only values that passed the check (hex only) are written, so nothing else can
- * reach the style element. Returns an empty string when the host gave none, or when a set fails the check.
+ * Reads the host's banner colors once, checks what it read, and returns frozen copies of exactly those strings.
+ * Everything after start-up uses the copies, so a getter or a later change to the host's object can't swap in a value
+ * that was never checked. Throws, naming the failing pair, when a set is malformed or fails WCAG 2.2 AA. Refusing is
+ * the only outcome: a failing set is never used. Returns undefined when the host gave none.
+ */
+export function checkedBannerColors(colors: unknown): Readonly<MasqBannerColors> | undefined {
+  if (colors === undefined) return undefined
+  if (!isObject(colors)) throw new Error('payload-plugin-masq: bannerColors must be an object with light and/or dark')
+  const extra = Object.keys(colors).filter((k) => k !== 'light' && k !== 'dark')
+  if (extra.length) throw new Error(`payload-plugin-masq: bannerColors has no "${extra[0]}"; use light and dark`)
+  const out: MasqBannerColors = {}
+  for (const mode of ['light', 'dark'] as const) {
+    const given = colors[mode]
+    if (given === undefined) continue
+    // One read per value. The check below, and everything later, sees only this copy.
+    const copy: unknown = isObject(given) ? Object.fromEntries(KEYS.map((k) => [k, given[k]])) : given
+    const problems = bannerColorProblems(copy)
+    if (problems.length) throw new Error(`payload-plugin-masq: bannerColors.${mode} refused: ${problems.join('; ')}`)
+    out[mode] = Object.freeze(copy as MasqBannerColorSet)
+  }
+  if (!out.light && !out.dark) throw new Error('payload-plugin-masq: bannerColors needs light, dark or both')
+  return Object.freeze(out)
+}
+
+/** Throws when the banner colors are malformed or fail WCAG 2.2 AA. The same check as `checkedBannerColors`. */
+export function assertBannerColors(colors: unknown): void {
+  checkedBannerColors(colors)
+}
+
+const rules = (scope: string, s: MasqBannerColorSet) =>
+  `${scope}[data-masq-banner]{background:${s.background}!important;color:${s.text}!important}` +
+  `${scope}[data-masq-banner] [data-masq-return]{background:${s.buttonBackground}!important;color:${s.buttonText}!important;border-color:${s.text}!important}`
+
+/**
+ * CSS for colors the host passed in, written as plain hex values that replace the fixed colors as a whole set. The
+ * values are copied and checked again here, and only the copies are written, so nothing unchecked can reach the style
+ * element. `light` applies in both modes unless `dark` is given. Returns an empty string when the host gave none or
+ * when a set fails the check; the banner then keeps the fixed colors in full.
  */
 export function bannerColorsCss(colors: MasqBannerColors | undefined): string {
-  if (!colors || (!colors.light && !colors.dark)) return ''
-  if ([colors.light, colors.dark].some((s) => s && bannerColorProblems(s).length)) return ''
-  let css = ''
-  if (colors.light) css += `[data-masq-banner]{${decl(colors.light)}}`
-  const dark = colors.dark ?? colors.light
-  if (dark) css += `[data-theme="dark"] [data-masq-banner]{${decl(dark)}}`
-  return css
+  let checked: Readonly<MasqBannerColors> | undefined
+  try {
+    checked = checkedBannerColors(colors)
+  } catch {
+    return ''
+  }
+  if (!checked) return ''
+  return (checked.light ? rules('', checked.light) : '') + (checked.dark ? rules('[data-theme="dark"] ', checked.dark) : '')
 }
+

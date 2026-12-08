@@ -1,6 +1,6 @@
 import type { Config, Plugin } from 'payload'
 
-import { assertBannerColors } from './contrast.js'
+import { checkedBannerColors } from './contrast.js'
 import { searchEndpoint, startEndpoint, stopEndpoint } from './endpoints.js'
 import { BOOKKEEPING, ensureGuards, globalChangeGuard, globalReadOnlyGuard, noBorrowedRefresh, readOnlyGuard } from './guard.js'
 import { recheckStrategy } from './recheck.js'
@@ -54,7 +54,8 @@ export const masqPlugin =
       recheck: options.recheck,
       notice: options.notice,
       loggedHint: options.loggedHint,
-      bannerColors: options.bannerColors,
+      // Read once, checked and copied. Nothing reads the host's own object again.
+      bannerColors: checkedBannerColors(options.bannerColors),
       allowNoTransactions: options.allowNoTransactions ?? false,
       apiRoute: config.routes?.api ?? '/api',
       adminRoute,
@@ -70,7 +71,6 @@ export const masqPlugin =
     if (options.readOnly !== undefined && typeof options.readOnly !== 'boolean') throw new Error('payload-plugin-masq: readOnly must be true or false')
     if (options.allowNoTransactions !== undefined && typeof options.allowNoTransactions !== 'boolean')
       throw new Error('payload-plugin-masq: allowNoTransactions must be true or false')
-    assertBannerColors(options.bannerColors)
     for (const name of ['notice', 'loggedHint'] as const) {
       const v = options[name]
       const ok = v === undefined || (name === 'loggedHint' && v === false) || isValidText(v)

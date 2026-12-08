@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 
-import { BANNER_VARS } from '../contrast.js'
+import { DEFAULT_BANNER_COLORS } from '../contrast.js'
 
 /** Stops masquerading and returns to the masquerader's own account. */
 export function ReturnButton({ stopPath, label = 'Return to my account', style }: { stopPath: string; label?: string; style?: React.CSSProperties }) {
@@ -10,8 +10,9 @@ export function ReturnButton({ stopPath, label = 'Return to my account', style }
   return (
     <button
       type="button"
+      data-masq-return=""
       disabled={busy}
-      style={{ border: `1px solid ${BANNER_VARS.text}`, background: BANNER_VARS.buttonBackground, color: BANNER_VARS.buttonText, borderRadius: 6, padding: '0.25rem 0.75rem', fontWeight: 600, cursor: 'pointer', ...style }}
+      style={{ border: `1px solid ${DEFAULT_BANNER_COLORS.text}`, background: DEFAULT_BANNER_COLORS.buttonBackground, color: DEFAULT_BANNER_COLORS.buttonText, borderRadius: 6, padding: '0.25rem 0.75rem', fontWeight: 600, cursor: 'pointer', ...style }}
       onClick={async () => {
         setBusy(true)
         const res = await fetch(stopPath, { method: 'POST', credentials: 'include' })

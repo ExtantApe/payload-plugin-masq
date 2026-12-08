@@ -4,22 +4,29 @@ Newest first.
 
 ## 2026-12-07: banner colors and the contrast check
 
-Suite: 244 tests with this change (16 new). Sources: the README section "Color Theory", the `bannerColors` option docs and the CHANGELOG entry.
+Suite: 248 tests with this change. The first commit of this PR added 16; the review round of the same day replaced the variable-chain tests and added the read-once tests. Sources: the README section "Banner colors", the `bannerColors` option docs and the CHANGELOG entry.
 
 | Promise | Test |
 | --- | --- |
 | The contrast math follows WCAG | `contrast ratio > matches the WCAG reference values` |
-| The default colors pass AA in light and dark (4.5:1 text, 3:1 button) | `default banner colors … > pass WCAG 2.2 AA in light mode` and `… in dark mode` |
-| The default hex values are the end of every fallback chain | `… > are the hex values the CSS chains end in` |
-| The chains read `--masq-*`, then Color Theory, then hex, on the banner and the button | `the CSS variable chains > …`, and `the banner reads --masq-* colors…` in `test/rsc.test.tsx` |
+| The fixed colors pass AA in light and dark (4.5:1 text, 3:1 button) and can't be changed | `default banner colors … > pass WCAG 2.2 AA in light mode`, `… in dark mode`, `cannot be changed after the check` |
+| The banner and the button read no CSS variable, so a partial palette or an invalid value can't change one color of a pair | `the banner never mixes color sources > the return button uses the fixed colors as literal hex…`, `a partial palette, or an invalid variable value, cannot reach the banner…`, and `the banner uses the fixed colors with no CSS variables…` in `test/rsc.test.tsx` |
+| Host colors are written as a whole set of literal values | `… > host colors are written as one whole set…`, `colors a host supplies > writes CSS for light and dark…` |
 | Passing host colors start; failing ones refuse to start, naming the pair and ratio | `colors a host supplies > keeps passing sets…`, `refuses text under 4.5:1…`, `refuses a button that blends…`, `accepts exactly the limits…` |
 | Only plain hex reaches the page; malformed options refuse | `… > refuses anything that is not a plain hex color…`, `refuses malformed options` |
-| Light and dark CSS is written, and nothing is written for a failing set (fail closed) | `… > writes CSS for light and dark…`, `writes nothing for a set that fails…` |
+| Nothing is written for a failing set, and the banner then renders exactly as with no host colors (fail closed) | `… > writes nothing for a set that fails…`, and the `test/rsc.test.tsx` test above |
+| Each host value is read once; the page is written from a frozen copy of what was checked | `host colors are read once > start-up keeps a frozen copy…`, `the CSS writer reads each value once too…`, `a light or dark getter is read once as well` |
+
+### Gaps added (review of 2026-12-07)
+
+- **Mixed sources.** The first commit chained `--masq-*`, then `--palette-*`, then hex, one color at a time. A site with `--palette-primary` and no `--palette-on-primary` got white text on its brand color, and an invalid `--masq-*` value never reached the hex. The chains are gone, and the three tests in "the banner never mixes color sources" replace the two that pinned them. The partial-palette test reads the three source files and fails if any of them names a color variable. That is a source check: no browser runs here, so nothing can render a page with half a palette.
+- **A wrong README claim.** It said Color Theory checks the pairs the banner used. Color Theory pairs `--palette-primary` with `--palette-on-primary`; nothing checks `--palette-surface` (the button) against `--palette-primary` (the banner) at 3:1. The claim is removed along with the tokens, so there is no pair left that Masq uses and doesn't check itself.
+- **Values read twice.** `bannerColorsCss` read the option again after the check, so a getter could answer differently, even with markup. The three "read once" tests cover it, each counting the reads.
 
 ### Gaps skipped (and why)
 
-- Contrast of Color Theory's own tokens, which Masq can't read. Color Theory tests its pairs, and no browser test exists here yet.
-- A host's own `--masq-*` CSS variables. They are the host's CSS, so the host can check them, or pass `bannerColors` to have them checked.
+- A host stylesheet that overrides the banner with its own stronger rules. It is the host's CSS, Masq can't read it, and the README says so.
+- A real browser: whether the `!important` rules beat the inline fixed colors is the CSS cascade, and no browser test exists here yet. The tests pin the exact rules written.
 
 ## 2026-12-02: the notice and the logged hint
 
