@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@payloadcms/ui'
-import React, { useState } from 'react'
+import React, { useId, useState } from 'react'
 
 type Props = { apiPath: string; userId: string; requireReason?: boolean; label?: string; size?: 'small' | 'medium'; hint?: string | null }
 
@@ -10,6 +10,7 @@ export function MasqueradeButton({ apiPath, userId, requireReason = false, label
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [reason, setReason] = useState('')
+  const hintId = useId()
   const start = async () => {
     if (requireReason && !reason.trim()) return setError('Say why you are masquerading.')
     setBusy(true)
@@ -33,10 +34,10 @@ export function MasqueradeButton({ apiPath, userId, requireReason = false, label
       {requireReason && (
         <input className="masq-button__reason" placeholder="Reason (e.g. support ticket)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       )}
-      <Button buttonStyle="secondary" size={size} disabled={busy} onClick={start} margin={false}>
+      <Button buttonStyle="secondary" size={size} disabled={busy} onClick={start} margin={false} extraButtonProps={hint ? { 'aria-describedby': hintId } : undefined}>
         {busy ? 'Starting…' : label}
       </Button>
-      {hint && <p style={{ color: 'var(--theme-elevation-500)', fontSize: '0.85em', margin: 0 }}>{hint}</p>}
+      {hint && <p id={hintId} style={{ color: 'var(--theme-elevation-500)', fontSize: '0.85em', margin: 0 }}>{hint}</p>}
       {error && <p style={{ color: 'var(--theme-error-500)', margin: 0 }}>{error}</p>}
     </div>
   )

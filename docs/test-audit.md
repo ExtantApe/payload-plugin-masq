@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2026-12-08: the logged line on the account-page button (K833)
+
+Suite: 258 tests, 10 of them new. Sources: the README section "Notice and logged hint", the `loggedHint` option docs and the CHANGELOG entry.
+
+| Promise | Test |
+| --- | --- |
+| The account-page hint says read-only and nothing about logging when nothing logs | `Account-page button says it is logged only when it is > says read-only but not logged by default…` |
+| With `onStart` it ends with the default logged line, and the button points at the hint | `… > adds the logged line when onStart is set…` |
+| Only `onStop`, or `loggedHint: false`, adds nothing (fail closed: no promise of a log) | `… > does not add it when only onStop is set, or when the host hides it` |
+| Host wording is used, picked by language | `… > uses the host's wording, picked by language…` |
+| Someone refused, or masquerading, gets no button and no hint | `… > shows nothing at all to someone refused…` |
+| The list cell keeps no hint | `… > keeps the list cell without a hint` |
+| One rule decides the line: `false` hides it, host wording shows, the default needs `onStart` to be a function | `loggedHintFor > …` (4 tests in `test/text.test.ts`) |
+
+Gaps skipped: a real browser and screen reader (no harness here); the Masquerade view's own hint tests from 2026-12-02 already cover the view side of the shared rule.
+
 ## 2026-12-07: banner colors and the contrast check
 
 Suite: 248 tests with this change. The first commit of this PR added 16; the review round of the same day replaced the variable-chain tests and added the read-once tests. Sources: the README section "Banner colors", the `bannerColors` option docs and the CHANGELOG entry.
