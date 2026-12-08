@@ -6,7 +6,7 @@ import React from 'react'
 import { mayMasquerade } from '../access.js'
 import { MasqueradeSearch, QuickMasquerade } from '../client/MasqueradeSearch.js'
 import { isMasquerading, masqOptions } from '../state.js'
-import { DEFAULT_LOGGED_HINT, pickText } from '../text.js'
+import { loggedHintFor, pickText } from '../text.js'
 import type { MasqUser } from '../types.js'
 
 /** The Masquerade area (/admin/masquerade): quick "Masquerade as…" and a user search, for people allowed to masquerade. */
@@ -20,7 +20,7 @@ export async function MasqueradeView({ initPageResult, params, searchParams }: A
   const allowed = Boolean(user && !nested && (await mayMasquerade(opts, 'start', { payload, user })))
   const language = req.i18n?.language
   const notice = pickText(opts.notice, language)
-  const hint = opts.loggedHint === false ? null : opts.loggedHint !== undefined ? pickText(opts.loggedHint, language) : opts.onStart ? DEFAULT_LOGGED_HINT : null
+  const hint = loggedHintFor(opts, language)
   const describedBy = [notice ? 'masq-notice' : '', hint ? 'masq-hint' : ''].filter(Boolean).join(' ') || undefined
   return (
     <DefaultTemplate

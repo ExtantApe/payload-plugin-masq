@@ -264,7 +264,7 @@ canMasquerade: ({ user, target, phase }) => {
 | `allowNoTransactions` | `false` | Start on a database that can't run transactions. Unsafe when requests overlap: see the limits above. |
 | `bannerColors` | none | Hex colors for the banner and Return button, as `{ light, dark }`. Checked against WCAG 2.2 AA at start-up; a set that fails stops Payload from starting. Without it the banner is white on dark red. See "Banner colors". |
 | `notice` | none | A note shown above the user search on the Masquerade view, in your own words. Plain text (no HTML), or one string per language code such as `{ en: '…', fr: '…' }`, picked by the admin's language. |
-| `loggedHint` | `'This session is logged.'` | The line on the Masquerade view that says the session is logged. Shown by default only when you set `onStart`, because Masq writes no log itself and `onStop` doesn't run on a timeout, a fail-closed stop or a throw. Give your own wording (a string, or one per language code) to show it either way, or `false` to hide it. |
+| `loggedHint` | `'This session is logged.'` | The line on the Masquerade view, and at the end of the hint under the account-page button, that says the session is logged. Shown by default only when you set `onStart`, because Masq writes no log itself and `onStop` doesn't run on a timeout, a fail-closed stop or a throw. Give your own wording (a string, or one per language code) to show it either way, or `false` to hide it. |
 | `recheck` | | `({ payload, req, masquerader, target }) => boolean`, asked on every request a borrowed session makes, after `canMasquerade` with `phase: 'recheck'`. Only exactly `true` keeps the session; anything else, or a throw, ends it. Use it for checks `canMasquerade` doesn't make, such as a deny list. `req.user` isn't set yet. |
 | `onStart`, `onStop` | | Audit hooks. `onStop` gets `revoked: true` when the per-request check ended the session. |
 | `enabled` | `true` | |
@@ -319,6 +319,10 @@ Both show above the search, only to people who may masquerade. The notice is a l
 `aria-describedby`, so a screen reader reads them when focus lands in the box. They use the admin
 theme's text color on its own background, so they follow light and dark mode. Everything is
 rendered as text, so HTML in a string shows as typed.
+
+The same line goes at the end of the short hint under the **Masquerade as this user** button on
+each account page, under the same rule, and the button points at that hint with
+`aria-describedby`. The button in each row of the users list has no hint.
 
 Masq doesn't log anything itself. The hint appears by default only when you set `onStart`, so it never promises a log that your site doesn't keep. If you pass `loggedHint` yourself,
 it shows whatever you have set. Both options must be a non-empty string or an object with at least one language code and a non-empty string for each (and `loggedHint` may be `false`). Start-up refuses an empty string, an array or an empty object, so an empty `loggedHint` can't hide the hint by accident.

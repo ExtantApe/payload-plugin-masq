@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+Changed: the hint under the **Masquerade as this user** button on each account page now ends with
+the same logged line as the Masquerade view, under the same rule: the default line only when
+`onStart` is set, the host's `loggedHint` wording when given (picked by the admin's language), and
+nothing for `loggedHint: false`. Before, it said read-only and never said logged. The button now
+points at its hint with `aria-describedby`. One function decides the line for both places, so they
+can't drift apart. The list column's buttons are unchanged and carry no hint.
+
+Tested: the full suite (258 tests), the typecheck, the build and the leak check. New tests cover
+the button hint with no hooks, with `onStart`, with only `onStop`, with `loggedHint: false`, with
+per-language host wording, the button's `aria-describedby` matching the hint, nothing rendered to
+someone refused or while masquerading, and the shared rule on its own. The new tests were checked
+against the old code and fail there. Not tested: a host app, a real browser and a screen reader.
+
 ## 0.1.9 (2026-12-07)
 
 Added: a `bannerColors` option takes hex colors for the banner and its Return button, for light and dark, and

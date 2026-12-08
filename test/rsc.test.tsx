@@ -14,7 +14,7 @@ import { startMongo } from './mongo.js'
 // mocked, Payload is real (in-memory MongoDB), and each component is awaited
 // like an RSC and its element rendered to HTML with react-dom/server.
 // Mocked: `next/headers` (the request's cookies), `next/navigation`, the admin's
-// DefaultTemplate (a pass-through) and `@payloadcms/ui`'s Button (a plain button).
+// DefaultTemplate (a pass-through) and `@payloadcms/ui`'s Button (a plain button that keeps `extraButtonProps`, as the real one does).
 
 const next = vi.hoisted(() => {
   const state = { headers: new Headers(), navigations: [] as string[] }
@@ -46,7 +46,10 @@ vi.mock('next/navigation', () => ({
 vi.mock('@payloadcms/next/templates', () => ({ DefaultTemplate: ({ children }: { children: unknown }) => children }))
 vi.mock('@payloadcms/ui', async () => {
   const React = await import('react')
-  return { Button: ({ children }: { children: unknown }) => React.createElement('button', { type: 'button' }, children as never) }
+  return {
+    Button: ({ children, extraButtonProps }: { children: unknown; extraButtonProps?: Record<string, unknown> }) =>
+      React.createElement('button', { type: 'button', ...extraButtonProps }, children as never),
+  }
 })
 
 type U = { id: string; email: string; role: string; name: string }
@@ -411,5 +414,62 @@ describe('Masquerade view notice and logged hint', () => {
     const refused = await view(await signIn(member))
     expect(refused).not.toContain('Be careful.')
     expect(refused).not.toContain('Logged.')
+  })
+})
+
+describe('Account-page button says it is logged only when it is', () => {
+  type Mut = { loggedHint?: unknown; onStart?: unknown; onStop?: unknown }
+  const m = () => payload.config.custom!.masq as Mut
+  const saved = {} as Mut
+  beforeEach(() => Object.assign(saved, { loggedHint: m().loggedHint, onStart: m().onStart, onStop: m().onStop }))
+  afterEach(() => Object.assign(m(), saved))
+  const field = async (jar?: Jar) => (await render(jar ?? (await signIn(admin)))).field
+  /** The hint paragraph's id, and the id the button points at. */
+  const ids = (out: string) => ({ hint: out.match(/<p id="([^"]+)"/)?.[1], describedBy: out.match(/aria-describedby="([^"]+)"/)?.[1] })
+
+  it('says read-only but not logged by default, with nothing logging', async () => {
+    const out = await field()
+    expect(out).toContain('for 60 minutes, read-only. A banner takes you back.</p>')
+    expect(out).not.toContain('logged')
+  })
+
+  it('adds the logged line when onStart is set, and the button points at the hint', async () => {
+    m().onStart = () => undefined
+    const out = await field()
+    expect(out).toContain('read-only. A banner takes you back. This session is logged.</p>')
+    const { hint, describedBy } = ids(out)
+    expect(hint).toBeTruthy()
+    expect(describedBy).toBe(hint)
+  })
+
+  it('does not add it when only onStop is set, or when the host hides it', async () => {
+    m().onStop = () => undefined
+    expect(await field()).not.toContain('logged')
+    m().onStart = () => undefined
+    m().loggedHint = false
+    expect(await field()).not.toContain('logged')
+  })
+
+  it("uses the host's wording, picked by language, with or without hooks", async () => {
+    m().loggedHint = { fr: 'Session enregistrée.', en: 'Every masquerade is recorded.' }
+    expect(await field()).toContain('A banner takes you back. Every masquerade is recorded.</p>')
+  })
+
+  it('shows nothing at all to someone refused, or while masquerading, whatever the hint says', async () => {
+    m().onStart = () => undefined
+    m().loggedHint = 'Every masquerade is recorded.'
+    expect(await field(await signIn(member))).toBe('')
+    opts().canMasquerade = (() => false) as never
+    expect(await field()).toBe('')
+    opts().canMasquerade = allowAdmins as never
+    expect((await render(await masquerade(admin2), member)).field).toBe('')
+  })
+
+  it('keeps the list cell without a hint', async () => {
+    m().onStart = () => undefined
+    const out = (await render(await signIn(admin))).cell
+    expect(out).toContain('Masquerade')
+    expect(out).not.toContain('logged')
+    expect(out).not.toContain('aria-describedby')
   })
 })

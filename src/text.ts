@@ -20,6 +20,17 @@ export function pickText(text: unknown, language?: string | null): string | null
   return typeof value === 'string' && value.trim() ? value : null
 }
 
+/**
+ * The logged line for a language, or null when none should show. `false` hides it; the host's own wording shows
+ * whatever they set; with no wording, the default shows only when `onStart` is set, because Masq writes no log itself.
+ * Used by the Masquerade view and the account-page button, so both say the same thing under the same rule.
+ */
+export function loggedHintFor(opts: { loggedHint?: unknown; onStart?: unknown }, language?: string | null): string | null {
+  if (opts.loggedHint === false) return null
+  if (opts.loggedHint !== undefined) return pickText(opts.loggedHint, language)
+  return typeof opts.onStart === 'function' ? DEFAULT_LOGGED_HINT : null
+}
+
 /** True for a non-empty string, or a plain object with at least one key whose values are all non-empty strings. */
 export function isValidText(v: unknown): boolean {
   if (typeof v === 'string') return v.trim() !== ''

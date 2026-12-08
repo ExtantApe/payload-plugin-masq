@@ -5,6 +5,7 @@ import React from 'react'
 import { mayMasquerade } from '../access.js'
 import { MasqueradeButton } from '../client/MasqueradeButton.js'
 import { isMasquerading, masqOptions } from '../state.js'
+import { loggedHintFor } from '../text.js'
 import { currentUser } from './currentUser.js'
 import type { MasqUser } from '../types.js'
 
@@ -14,12 +15,14 @@ export async function MasqueradeField({ payload, req, id, data }: { payload: Pay
   if (!id || !user || String(user.id) === String(id) || isMasquerading(payload, req.headers)) return null
   const opts = masqOptions(payload)
   if (!(await mayMasquerade(opts, 'start', { payload, user, target: { ...(data ?? {}), id } as MasqUser }))) return null
+  // The same logged line as the Masquerade view, under the same rule, so the button never promises a log the site doesn't keep.
+  const logged = loggedHintFor(opts, req.i18n?.language)
   return (
     <MasqueradeButton
       apiPath={`${opts.apiRoute}/${opts.collection}`}
       userId={String(id)}
       requireReason={opts.requireReason}
-      hint={`See the site and admin as they do, for ${Math.round(opts.duration / 60)} minutes${opts.readOnly ? ', read-only' : ''}. A banner takes you back.`}
+      hint={`See the site and admin as they do, for ${Math.round(opts.duration / 60)} minutes${opts.readOnly ? ', read-only' : ''}. A banner takes you back.${logged ? ` ${logged}` : ''}`}
     />
   )
 }
