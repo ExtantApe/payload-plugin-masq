@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.9 (2026-12-07)
 
 Added: a `bannerColors` option takes hex colors for the banner and its Return button, for light and dark, and
 checks them against WCAG 2.2 AA at start-up: 4.5:1 for the banner text and the button text, 3:1 for the button
