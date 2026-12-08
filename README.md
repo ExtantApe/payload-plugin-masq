@@ -170,7 +170,7 @@ can start. If you ran 0.1.0 or 0.1.1 that way, changing
 - **Audit Trail:** call Audit Trail's `recordEvent` from `onStart` and `onStop` (with `masquerade` in its `actions`), and use `masqueraderOf(req)` in its `via` so a change made while masquerading says who really made it.
 - **Hats:** as Hats' design describes, Hats' `blocked(req)` refuses switching while masquerading, and your `canMasquerade` refuses a switched session (`hatsStateOf(user).via`) when `phase` is `'start'`. On `'recheck'`, `user` is read fresh from the database and carries no Hats state, so that check only means something at start.
 
-**Color Theory:** none yet. The masquerade banner and its return button use fixed colors (white on dark red), in the admin and on the site.
+**Color Theory:** Masq doesn't read Color Theory's tokens, or any other CSS variable. A site that wants its brand colors on the banner passes them in `bannerColors`, where Masq checks them at start-up. See "Banner colors" below.
 
 **Family:** It's part of the **Identity** family (a working draft): plugins designed to sit together for accounts and access.
 
@@ -262,11 +262,43 @@ canMasquerade: ({ user, target, phase }) => {
 | `adminView` | `true` | Masquerade area and nav link. |
 | `listColumn` | `true` | Masquerade column in the users list (added to `defaultColumns`). |
 | `allowNoTransactions` | `false` | Start on a database that can't run transactions. Unsafe when requests overlap: see the limits above. |
+| `bannerColors` | none | Hex colors for the banner and Return button, as `{ light, dark }`. Checked against WCAG 2.2 AA at start-up; a set that fails stops Payload from starting. Without it the banner is white on dark red. See "Banner colors". |
 | `notice` | none | A note shown above the user search on the Masquerade view, in your own words. Plain text (no HTML), or one string per language code such as `{ en: '…', fr: '…' }`, picked by the admin's language. |
 | `loggedHint` | `'This session is logged.'` | The line on the Masquerade view that says the session is logged. Shown by default only when you set `onStart`, because Masq writes no log itself and `onStop` doesn't run on a timeout, a fail-closed stop or a throw. Give your own wording (a string, or one per language code) to show it either way, or `false` to hide it. |
 | `recheck` | | `({ payload, req, masquerader, target }) => boolean`, asked on every request a borrowed session makes, after `canMasquerade` with `phase: 'recheck'`. Only exactly `true` keeps the session; anything else, or a throw, ends it. Use it for checks `canMasquerade` doesn't make, such as a deny list. `req.user` isn't set yet. |
 | `onStart`, `onStop` | | Audit hooks. `onStop` gets `revoked: true` when the per-request check ended the session. |
 | `enabled` | `true` | |
+
+## Banner colors
+
+The banner and its Return button use one set of four colors. Out of the box that set is fixed:
+
+| Part | Color |
+|---|---|
+| Banner background | `#7c2d12` |
+| Banner text | `#ffffff` |
+| Button background | `#ffffff` |
+| Button text | `#7c2d12` |
+
+**To use your brand colors, pass them in `bannerColors`.** Masq checks them at start-up:
+
+```ts
+masqPlugin({
+  canMasquerade,
+  bannerColors: {
+    light: { background: '#1e3a5f', text: '#ffffff', buttonBackground: '#ffffff', buttonText: '#1e3a5f' },
+    dark: { background: '#f1e4d3', text: '#2b1a0e', buttonBackground: '#2b1a0e', buttonText: '#f1e4d3' },
+  },
+})
+```
+
+`light` is used in both modes unless you give `dark`, which applies under `data-theme="dark"`, the attribute Payload and Color Theory both set. With only `dark`, light mode keeps the fixed colors. At start-up Masq computes the contrast ratios and refuses to start if any set fails: 4.5:1 for the banner text and for the button text, and 3:1 for the button against the banner (WCAG 2.2 AA, success criteria 1.4.3 and 1.4.11). The error names the pair and its ratio. Masq never falls back to the fixed colors for a failing set, so a bad color shows up when you deploy. Values must be `#rgb` or `#rrggbb`. Masq reads each value once at start-up and keeps its own copy, so the colors on the page are the ones it checked. The same check is exported as `bannerColorProblems(set)` and `contrastRatio(a, b)`, for a design tool or a test of your own.
+
+**The banner reads no CSS variables**, so it doesn't pick up Color Theory's `--palette-*` tokens and has no `--masq-*` variables to set. CSS falls back one variable at a time. A site that defined `--palette-primary` without `--palette-on-primary`, or gave one variable a value the browser rejects, would get a banner color from one place and a text color from another, and Masq can't read your CSS to check that pair. A whole set, checked before Payload starts, can't end up mixed. On a Color Theory site, copy the hex values of the colors you want into `bannerColors`.
+
+A checked set is written into the page as literal hex values with `!important`, which is how it replaces the fixed colors in both modes. Your own stylesheet can still override the banner with stronger rules, and Masq doesn't check those.
+
+The fixed colors pass the same check, and a test keeps them that way. Not seen in a real browser yet.
 
 ## Notice and logged hint
 

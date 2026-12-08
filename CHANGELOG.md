@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+Added: a `bannerColors` option takes hex colors for the banner and its Return button, for light and dark, and
+checks them against WCAG 2.2 AA at start-up: 4.5:1 for the banner text and the button text, 3:1 for the button
+against the banner. A set that fails, or isn't a plain hex color, stops Payload from starting, and is never
+replaced by the fixed colors. Masq reads each value once at start-up and writes the page from its own frozen
+copy. `contrastRatio`, `bannerColorProblems`, `assertBannerColors`, `checkedBannerColors` and
+`DEFAULT_BANNER_COLORS` are exported.
+
+**A site that wants its brand colors on the banner passes them in `bannerColors`.** The banner reads no CSS
+variables: it doesn't follow Color Theory's `--palette-*` tokens, and there are no `--masq-*` variables to set.
+An earlier draft of this change read both, each color falling back by itself, so a site with part of a palette
+or one invalid value could get a banner color and a text color from different places with nothing checking the
+pair. Without `bannerColors` the banner is white on dark red, as before.
+
+Tested: the full suite, the typecheck, the build and the leak check. New tests cover the contrast math against
+known values, the fixed colors in light and dark, no color variable read anywhere in the banner or the button,
+passing and failing sets, hex-only values, the CSS written for light and dark as whole sets, nothing written for a
+failing set, and a getter that changes its answer after the first read. Not tested: a real browser, a screen
+reader, a live Color Theory site, and a host stylesheet that overrides the banner with its own rules.
+
 Added: a `notice` option puts your own note above the user search on the Masquerade view, and a
 `loggedHint` option controls a line saying the session is logged. Both take plain text or one
 string per language code. With no `notice` nothing is added. The logged line shows by default only

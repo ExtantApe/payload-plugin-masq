@@ -1,5 +1,6 @@
 import type { Config, Plugin } from 'payload'
 
+import { checkedBannerColors } from './contrast.js'
 import { searchEndpoint, startEndpoint, stopEndpoint } from './endpoints.js'
 import { BOOKKEEPING, ensureGuards, globalChangeGuard, globalReadOnlyGuard, noBorrowedRefresh, readOnlyGuard } from './guard.js'
 import { recheckStrategy } from './recheck.js'
@@ -53,6 +54,8 @@ export const masqPlugin =
       recheck: options.recheck,
       notice: options.notice,
       loggedHint: options.loggedHint,
+      // Read once, checked and copied. Nothing reads the host's own object again.
+      bannerColors: checkedBannerColors(options.bannerColors),
       allowNoTransactions: options.allowNoTransactions ?? false,
       apiRoute: config.routes?.api ?? '/api',
       adminRoute,

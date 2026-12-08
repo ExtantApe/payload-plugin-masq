@@ -261,6 +261,32 @@ describe('Server Components render for an allowed admin', () => {
     expect(out.banner).not.toContain('ended')
   })
 
+  it('the banner uses the fixed colors with no CSS variables, and writes host colors only as a checked set of hex values', async () => {
+    const jar = await masquerade(member)
+    const plain = (await render(jar, member)).banner
+    expect(plain).toContain('data-masq-banner=""')
+    expect(plain).toContain('background:#7c2d12;color:#ffffff')
+    expect(plain).toContain('background:#ffffff;color:#7c2d12')
+    // No variable is read, so a site's palette tokens or its own variables can't replace one color of a pair.
+    expect(plain).not.toContain('var(')
+    expect(plain).not.toContain('<style>')
+    const m = opts() as unknown as { bannerColors?: unknown }
+    try {
+      m.bannerColors = { light: { background: '#1e3a5f', text: '#ffffff', buttonBackground: '#ffffff', buttonText: '#1e3a5f' } }
+      const themed = (await render(jar, member)).banner
+      expect(themed).toContain('<style>[data-masq-banner]{background:#1e3a5f!important;color:#ffffff!important}')
+      expect(themed).toContain('[data-masq-banner] [data-masq-return]{background:#ffffff!important;color:#1e3a5f!important;border-color:#ffffff!important}')
+      expect(themed).toContain('data-masq-return=""')
+      expect(themed).not.toContain('var(')
+      m.bannerColors = { light: { background: '#1e3a5f', text: '#8a9bb0', buttonBackground: '#ffffff', buttonText: '#1e3a5f' } }
+      const failed = (await render(jar, member)).banner
+      expect(failed).not.toContain('<style>')
+      expect(failed).toBe(plain)
+    } finally {
+      delete m.bannerColors
+    }
+  })
+
   it('while masquerading: a banner naming the target, and no way to nest', async () => {
     const jar = await masquerade(admin2)
     const out = await render(jar, member)

@@ -3,6 +3,7 @@ import type { Payload } from 'payload'
 import React from 'react'
 
 import { mayMasquerade } from '../access.js'
+import { bannerColorsCss, DEFAULT_BANNER_COLORS, type MasqBannerColors } from '../contrast.js'
 import { ReturnButton } from '../client/ReturnButton.js'
 import { masqOptions, masqStateOf } from '../state.js'
 import type { MasqUser } from '../types.js'
@@ -30,7 +31,7 @@ export async function MasqueradeBanner({ payload, className }: { payload: Payloa
   const allowed = Boolean(live && masquerader && (await mayMasquerade(opts, 'recheck', { payload, user: masquerader, target: viewer! })))
   if (!allowed)
     return (
-      <Bar className={className} stopPath={stopPath}>
+      <Bar className={className} stopPath={stopPath} colors={opts.bannerColors}>
         {live ? 'You may no longer masquerade as this user.' : 'Your masquerade has ended.'}
       </Bar>
     )
@@ -39,7 +40,7 @@ export async function MasqueradeBanner({ payload, className }: { payload: Payloa
   const email = target.email && target.email !== name ? ` (${String(target.email)})` : ''
   const minutes = Math.max(0, Math.round((Date.parse(state.until) - Date.now()) / 60000))
   return (
-    <Bar className={className} stopPath={stopPath}>
+    <Bar className={className} stopPath={stopPath} colors={opts.bannerColors}>
       You’re masquerading as <strong>{name}</strong>
       {email}
       {opts.readOnly ? ', read-only' : ''}. {minutes > 0 ? `Ends in ${minutes} min.` : 'The session has ended.'}
@@ -47,10 +48,14 @@ export async function MasqueradeBanner({ payload, className }: { payload: Payloa
   )
 }
 
-function Bar({ className, stopPath, children }: { className?: string; stopPath: string; children: React.ReactNode }) {
+function Bar({ className, stopPath, children, colors }: { className?: string; stopPath: string; children: React.ReactNode; colors?: MasqBannerColors }) {
+  const css = bannerColorsCss(colors)
   return (
+    <>
+      {css ? <style>{css}</style> : null}
     <div
       role="status"
+      data-masq-banner=""
       className={className ?? 'masq-banner'}
       style={{
         position: 'fixed',
@@ -63,8 +68,8 @@ function Bar({ className, stopPath, children }: { className?: string; stopPath: 
         alignItems: 'center',
         justifyContent: 'center',
         padding: '0.6rem 1rem',
-        background: '#7c2d12',
-        color: '#fff',
+        background: DEFAULT_BANNER_COLORS.background,
+        color: DEFAULT_BANNER_COLORS.text,
         fontSize: '0.9rem',
         boxShadow: '0 -2px 8px rgba(0,0,0,0.25)',
       }}
@@ -72,6 +77,7 @@ function Bar({ className, stopPath, children }: { className?: string; stopPath: 
       <span>{children}</span>
       <ReturnButton stopPath={stopPath} />
     </div>
+    </>
   )
 }
 
