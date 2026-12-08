@@ -170,7 +170,7 @@ can start. If you ran 0.1.0 or 0.1.1 that way, changing
 - **Audit Trail:** call Audit Trail's `recordEvent` from `onStart` and `onStop` (with `masquerade` in its `actions`), and use `masqueraderOf(req)` in its `via` so a change made while masquerading says who really made it.
 - **Hats:** as Hats' design describes, Hats' `blocked(req)` refuses switching while masquerading, and your `canMasquerade` refuses a switched session (`hatsStateOf(user).via`) when `phase` is `'start'`. On `'recheck'`, `user` is read fresh from the database and carries no Hats state, so that check only means something at start.
 
-**Color Theory:** Masq doesn't read Color Theory's tokens, or any other CSS variable. A site that wants its brand colors on the banner passes them in `bannerColors`, where Masq checks them at start-up. See "Banner colors" below.
+**Color Theory:** The banner and its Return button don't read Color Theory's tokens, or any other CSS variable. A site that wants its brand colors on the banner passes them in `bannerColors`, where Masq checks them at start-up. See "Banner colors" below. The admin's user search uses Payload's own `--theme-*` variables, like the rest of the admin.
 
 **Family:** It's part of the **Identity** family (a working draft): plugins designed to sit together for accounts and access.
 
