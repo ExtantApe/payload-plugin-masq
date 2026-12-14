@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Added: a `bannerSlot` option, a function that returns a React node shown inside the banner, beside the Return
+button, while a masquerade is live. It is called with no arguments, so it learns nothing about either account
+or the session. It shows only in the banner of a live masquerade: not to the person viewed, not outside a
+masquerade, and not in the notice that a masquerade is over or no longer allowed. The node sits in an error
+boundary. If the function throws, rejects or takes longer than one second, the banner shows without it, the
+failure is logged by error name only, and the Return button works as before. Read-only, the one-hour limit and
+the audit hooks are unchanged. A value that is not a function stops Payload from starting.
+
+Tested: the full suite (265 tests) and the typecheck. New tests cover the node in both banners, no arguments,
+nothing outside a masquerade, no slot in the ended notice, a function that throws, rejects or hangs, null and
+false answers, the boundary, and the option check. They fail on the old code. Not tested: a host app, a real
+browser, or the boundary catching a node that throws while it renders in the browser.
+
 Changed: the hint under the **Masquerade as this user** button on each account page now ends with
 the same logged line as the Masquerade view, under the same rule: the default line only when
 `onStart` is set, the host's `loggedHint` wording when given (picked by the admin's language), and

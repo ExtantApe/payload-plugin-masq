@@ -95,3 +95,12 @@ describe('notice options', () => {
     expect((out.custom!.masq as { notice: string }).notice).toBe('Hi')
   })
 })
+
+describe('bannerSlot option', () => {
+  it('takes a function, and refuses anything else, so a typo never silently shows nothing', () => {
+    const plugin = (o: object) => () => masqPlugin({ canMasquerade: () => true, ...o } as never)(base)
+    expect(plugin({})).not.toThrow()
+    expect(plugin({ bannerSlot: () => null })).not.toThrow()
+    for (const bad of [null, false, true, 'Case 42', 5, {}, []]) expect(plugin({ bannerSlot: bad })).toThrow(/bannerSlot must be a function/)
+  })
+})

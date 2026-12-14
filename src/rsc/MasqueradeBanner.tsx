@@ -7,6 +7,7 @@ import { bannerColorsCss, DEFAULT_BANNER_COLORS, type MasqBannerColors } from '.
 import { ReturnButton } from '../client/ReturnButton.js'
 import { masqOptions, masqStateOf } from '../state.js'
 import type { MasqUser } from '../types.js'
+import { bannerSlotNode } from './BannerSlot.js'
 import { currentUser } from './currentUser.js'
 
 /**
@@ -40,7 +41,7 @@ export async function MasqueradeBanner({ payload, className }: { payload: Payloa
   const email = target.email && target.email !== name ? ` (${String(target.email)})` : ''
   const minutes = Math.max(0, Math.round((Date.parse(state.until) - Date.now()) / 60000))
   return (
-    <Bar className={className} stopPath={stopPath} colors={opts.bannerColors}>
+    <Bar className={className} stopPath={stopPath} colors={opts.bannerColors} slot={await bannerSlotNode(payload)}>
       You’re masquerading as <strong>{name}</strong>
       {email}
       {opts.readOnly ? ', read-only' : ''}. {minutes > 0 ? `Ends in ${minutes} min.` : 'The session has ended.'}
@@ -48,7 +49,7 @@ export async function MasqueradeBanner({ payload, className }: { payload: Payloa
   )
 }
 
-function Bar({ className, stopPath, children, colors }: { className?: string; stopPath: string; children: React.ReactNode; colors?: MasqBannerColors }) {
+function Bar({ className, stopPath, children, colors, slot }: { className?: string; stopPath: string; children: React.ReactNode; colors?: MasqBannerColors; slot?: React.ReactNode }) {
   const css = bannerColorsCss(colors)
   return (
     <>
@@ -75,6 +76,7 @@ function Bar({ className, stopPath, children, colors }: { className?: string; st
       }}
     >
       <span>{children}</span>
+      {slot}
       <ReturnButton stopPath={stopPath} />
     </div>
     </>

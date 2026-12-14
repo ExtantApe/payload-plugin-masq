@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2026-12-13: the banner slot (K1297)
+
+Suite: 265 tests, 7 of them new (checked against the old code, where they fail). Sources: the `bannerSlot` option docs and the CHANGELOG entry.
+
+| Promise | Test |
+| --- | --- |
+| The node shows in both banners, beside the Return button | Banner slot: shows the host node |
+| It is called with no arguments | same test, argument check |
+| Never outside a masquerade, nor on the other pages | never shows it outside a masquerade |
+| Not in the ended or no-longer-allowed notice | does not show it in the notice |
+| A throw, rejection or hang leaves the banner and Return working, and logs no host message | keeps the banner and the way back |
+| Null and false show nothing | shows nothing for null, false or nothing |
+| The boundary renders nothing once failed, and Return sits outside it | wraps the node in a boundary |
+| A non-function stops start-up | config: bannerSlot option |
+
+Gaps skipped: the boundary catching a node that throws while rendering in a real browser (needs a browser; the boundary's own state logic is tested). Not covered: a host app.
+
 ## 2026-12-08: the logged line on the account-page button (K833)
 
 Suite: 258 tests, 10 of them new. Sources: the README section "Notice and logged hint", the `loggedHint` option docs and the CHANGELOG entry.
