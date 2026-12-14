@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2026-12-13: the banner slot (K1297)
+
+Suite: 270 tests, 12 of them new (checked against the old code, where they fail). Sources: the `bannerSlot` option docs and the CHANGELOG entry. The first version of this audit claimed the person viewed was covered, but its test used an unrelated user; the reviewer found the gap, and the rows below for the viewed person and the expired hour were added with the fix.
+
+| Promise | Test |
+| --- | --- |
+| The node shows in both banners, beside the Return button | Banner slot: shows the host node |
+| It is called with no arguments | same test, argument check |
+| Never outside a masquerade, nor on the other pages | never shows it outside a masquerade |
+| Not in the ended or no-longer-allowed notice | does not show it in the notice |
+| A throw, rejection or hang leaves the banner and Return working, and logs no host message | keeps the banner and the way back |
+| Null and false show nothing | shows nothing for null, false or nothing |
+| The boundary renders nothing once failed, and Return sits outside it | wraps the node in a boundary |
+| A non-function stops start-up | config: bannerSlot option |
+| Never to the person viewed, who signs in normally holding the state cookie | never shows it to the person being viewed |
+| Never to the person viewed who also sends a genuine borrowed token beside their own session (the slot is tied to the session they are signed in with) | never shows it to the person viewed who also sends a genuine borrowed token |
+| Never once the state's hour is up | never shows it once the hour in the state is up |
+| A hostile thrown value or a failing logger cannot take the banner down; only a fixed word is logged | keeps the banner when the thrown value is hostile |
+| The node sits in a clipped, contained box | puts the node in a clipped, contained box |
+
+Gaps skipped: the boundary catching a node that throws while rendering in a real browser (needs a browser; the boundary's own state logic is tested). Not covered: a host app.
+
 ## 2026-12-08: the logged line on the account-page button (K833)
 
 Suite: 258 tests, 10 of them new. Sources: the README section "Notice and logged hint", the `loggedHint` option docs and the CHANGELOG entry.

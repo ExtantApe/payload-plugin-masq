@@ -1,12 +1,13 @@
 import { mongooseAdapter } from '@payloadcms/db-mongodb'
 import type { MongoMemoryReplSet } from 'mongodb-memory-server'
 import { buildConfig, createLocalReq, getPayload, handleEndpoints, type Payload, type PayloadRequest, type SanitizedConfig } from 'payload'
-import type { ReactElement } from 'react'
+import React, { type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { masqPlugin, STATE_COOKIE, type MasqPermissionArgs } from '../src/index.js'
 import { encodeState } from '../src/state.js'
+import { SlotBoundary } from '../src/client/SlotBoundary.js'
 import { AdminMasqueradeBanner, MasqueradeBanner, MasqueradeCell, MasqueradeField, MasqueradeNavLink, MasqueradeView } from '../src/rsc/index.js'
 import { startMongo } from './mongo.js'
 
@@ -104,8 +105,8 @@ async function html(node: ReactElement | null | Promise<ReactElement | null>): P
 }
 
 /** Renders every Server Component for a browser carrying `jar`, as Payload's admin would call them. */
-async function render(jar: Jar, target: U = member) {
-  next.headers = new Headers({ cookie: cookieHeader(jar) })
+async function render(jar: Jar, target: U = member, extra: Record<string, string> = {}) {
+  next.headers = new Headers({ cookie: cookieHeader(jar), ...extra })
   const { user } = await payload.auth({ headers: next.headers })
   const req = (await createLocalReq({ user: (user ?? undefined) as never }, payload)) as PayloadRequest
   if (!user) req.user = null
@@ -471,5 +472,175 @@ describe('Account-page button says it is logged only when it is', () => {
     expect(out).toContain('Masquerade')
     expect(out).not.toContain('logged')
     expect(out).not.toContain('aria-describedby')
+  })
+})
+
+describe('Banner slot', () => {
+  const setSlot = (fn: unknown) => ((opts() as Record<string, unknown>).bannerSlot = fn)
+  afterEach(() => setSlot(undefined))
+  const mark = () => React.createElement('span', { 'data-host-note': '' }, 'Case 42')
+
+  it('shows the host node inside the banner while masquerading, beside the return button, in the admin and on the site', async () => {
+    const calls: unknown[][] = []
+    setSlot((...args: unknown[]) => (calls.push(args), mark()))
+    const out = await render(await masquerade(admin2), member)
+    for (const banner of [out.banner, out.adminBanner]) {
+      expect(banner).toContain('<span data-host-note="">Case 42</span>')
+      expect(banner).toContain('Return to my account')
+      expect(banner.indexOf('data-host-note')).toBeGreaterThan(banner.indexOf('data-masq-banner'))
+    }
+    // Nothing about the target, the masquerader or the session is passed to it.
+    expect(calls.length).toBeGreaterThan(0)
+    for (const args of calls) expect(args).toEqual([])
+  })
+
+  it('never shows it outside a masquerade: not to the signed-out, to an admin who is not masquerading, or on the other pages', async () => {
+    const calls: number[] = []
+    setSlot(() => (calls.push(1), mark()))
+    for (const jar of [{}, await signIn(admin)]) {
+      const out = await render(jar, member)
+      for (const part of Object.values(out)) expect(part).not.toContain('data-host-note')
+    }
+    expect(calls).toEqual([])
+    const jar = await masquerade(admin2)
+    const out = await render(jar, member)
+    expect(out.field + out.cell + out.navLink + out.view).not.toContain('data-host-note')
+  })
+
+  it('does not show it in the notice that the masquerade is over, or that the permission was removed', async () => {
+    setSlot(mark)
+    const jar = await masquerade(admin2)
+    opts().canMasquerade = (() => false) as never
+    const gone = await render(jar, member)
+    expect(gone.banner).toContain('Return to my account')
+    expect(gone.banner).not.toContain('data-host-note')
+    opts().canMasquerade = allowAdmins as never
+    const ended = await render({ 'payload-token': (await signIn(member))['payload-token']!, [STATE_COOKIE]: jar[STATE_COOKIE]! }, member)
+    expect(ended.banner).not.toContain('data-host-note')
+  })
+
+  it('never shows it to the person being viewed, who signs in normally with the masquerader leftover state cookie', async () => {
+    const calls: number[] = []
+    setSlot(() => (calls.push(1), mark()))
+    const jar = await masquerade(admin2)
+    // admin2 is the one viewed: their own ordinary session, plus the state cookie left in the browser.
+    const viewed = { 'payload-token': (await signIn(admin2))['payload-token']!, [STATE_COOKIE]: jar[STATE_COOKIE]! }
+    const out = await render(viewed, member)
+    expect(out.banner).not.toContain('data-host-note')
+    expect(out.adminBanner).not.toContain('data-host-note')
+    expect(out.banner).toContain('Return to my account')
+    expect(calls).toEqual([])
+  })
+
+  it('never shows it to the person viewed who also sends a genuine borrowed token beside their own session', async () => {
+    const calls: number[] = []
+    setSlot(() => (calls.push(1), mark()))
+    const jar = await masquerade(admin2)
+    const own = (await signIn(admin2))['payload-token']!
+    // Their own session signs them in (Payload reads the last payload-token cookie); a genuine borrowed token for
+    // them rides along first.
+    const cookie = `payload-token=${jar['payload-token']!}; payload-token=${own}; ${STATE_COOKIE}=${jar[STATE_COOKIE]!}`
+    const out = await render({}, member, { cookie })
+    expect(out.banner).not.toContain('data-host-note')
+    expect(calls).toEqual([])
+    // And the same request without the extra token, on the borrowed session itself, still shows it.
+    expect((await render(jar, member)).banner).toContain('data-host-note')
+  })
+
+  it('never shows it once the hour in the state is up, even on the borrowed token', async () => {
+    const calls: number[] = []
+    setSlot(() => (calls.push(1), mark()))
+    const jar = await masquerade(admin2)
+    const secret = payload.secret
+    const state = JSON.parse(Buffer.from(jar[STATE_COOKIE]!.split('.')[0]!, 'base64url').toString())
+    const expired = encodeState(secret, { ...state, until: new Date(Date.now() - 3_600_000).toISOString() })
+    const out = await render({ ...jar, [STATE_COOKIE]: expired }, member)
+    expect(out.banner).not.toContain('data-host-note')
+    expect(calls).toEqual([])
+  })
+
+  it('keeps the banner when the thrown value is hostile, and logs only a fixed word', async () => {
+    const errors = vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never)
+    const jar = await masquerade(admin2)
+    try {
+      const hostile = () => {
+        throw Object.defineProperty({}, 'name', {
+          get() {
+            throw new Error('user@example.com')
+          },
+        })
+      }
+      setSlot(hostile)
+      const out = await render(jar, member)
+      expect(out.banner).toContain('Return to my account')
+      setSlot(() => {
+        throw Object.assign(new Error('x'), { name: 'someone@example.com' })
+      })
+      await render(jar, member)
+      expect(JSON.stringify(errors.mock.calls)).not.toContain('example.com')
+      expect(errors.mock.calls.every(([arg]) => ['timeout', 'error'].includes((arg as { reason: string }).reason))).toBe(true)
+      // Even a logger that throws cannot take the banner down.
+      errors.mockImplementation((() => {
+        throw new Error('logger down')
+      }) as never)
+      expect((await render(jar, member)).banner).toContain('Return to my account')
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  it('puts the node in a clipped, contained box so it cannot cover or push away the return button', async () => {
+    setSlot(mark)
+    const banner = (await render(await masquerade(admin2), member)).banner
+    const box = banner.match(/<span data-masq-slot="" style="([^"]*)"/)?.[1] ?? ''
+    for (const part of ['contain:layout paint', 'overflow:hidden', 'max-height', 'isolation:isolate']) expect(box).toContain(part)
+  })
+
+  it('keeps the banner and the way back when the host function throws, rejects or hangs', async () => {
+    const errors = vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never)
+    const jar = await masquerade(admin2)
+    try {
+      for (const slot of [
+        () => {
+          throw new Error('host secret detail')
+        },
+        () => Promise.reject(new Error('host secret detail')),
+        () => new Promise(() => {}),
+      ]) {
+        setSlot(slot)
+        const out = await render(jar, member)
+        expect(out.banner).toContain('You’re masquerading as <strong>Bea Admin</strong>')
+        expect(out.banner).toContain('Return to my account')
+        expect(out.banner).toMatch(/Ends in (59|60) min\./)
+      }
+      // The failure is logged by kind, never with the host's own message.
+      expect(JSON.stringify(errors.mock.calls)).not.toContain('host secret detail')
+      // Three failing slots, each rendered in two banners (the site's and the admin's).
+      expect(errors.mock.calls.length).toBe(6)
+    } finally {
+      errors.mockRestore()
+    }
+  }, 20_000)
+
+  it('shows nothing for a slot that answers null, false or nothing', async () => {
+    const jar = await masquerade(admin2)
+    for (const slot of [() => null, () => false, () => undefined]) {
+      setSlot(slot)
+      const out = await render(jar, member)
+      expect(out.banner).toContain('Return to my account')
+      expect(out.banner).not.toContain('data-masq-slot')
+    }
+  })
+
+  it('wraps the node in a boundary that renders nothing once it has failed, and the return button sits outside it', async () => {
+    expect(SlotBoundary.getDerivedStateFromError()).toEqual({ failed: true })
+    const boundary = new SlotBoundary({ children: mark() })
+    expect(boundary.render()).not.toBeNull()
+    boundary.state = { failed: true }
+    expect(boundary.render()).toBeNull()
+    setSlot(mark)
+    const out = (await render(await masquerade(admin2), member)).banner
+    expect(out.indexOf('Return to my account')).toBeGreaterThan(out.indexOf('data-host-note'))
+    expect(out.slice(out.indexOf('<button'))).not.toContain('data-host-note')
   })
 })

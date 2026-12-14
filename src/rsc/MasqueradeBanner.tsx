@@ -5,8 +5,9 @@ import React from 'react'
 import { mayMasquerade } from '../access.js'
 import { bannerColorsCss, DEFAULT_BANNER_COLORS, type MasqBannerColors } from '../contrast.js'
 import { ReturnButton } from '../client/ReturnButton.js'
-import { masqOptions, masqStateOf } from '../state.js'
+import { borrowedClaim, masqOptions, masqStateOf } from '../state.js'
 import type { MasqUser } from '../types.js'
+import { bannerSlotNode } from './BannerSlot.js'
 import { currentUser } from './currentUser.js'
 
 /**
@@ -18,7 +19,8 @@ import { currentUser } from './currentUser.js'
  * `<MasqueradeBanner payload={payload} />`.
  */
 export async function MasqueradeBanner({ payload, className }: { payload: Payload; className?: string }) {
-  const state = masqStateOf(payload, await headers())
+  const requestHeaders = await headers()
+  const state = masqStateOf(payload, requestHeaders)
   if (!state) return null
   const opts = masqOptions(payload)
   const stopPath = `${opts.apiRoute}/${opts.collection}/masq/stop`
@@ -39,8 +41,13 @@ export async function MasqueradeBanner({ payload, className }: { payload: Payloa
   const name = String(target[opts.labelField] ?? target.email ?? state.as)
   const email = target.email && target.email !== name ? ` (${String(target.email)})` : ''
   const minutes = Math.max(0, Math.round((Date.parse(state.until) - Date.now()) / 60000))
+  // The host's node is for the masquerader only. Being signed in as the target is not enough (the target can hold a
+  // leftover state cookie on a shared computer): the request must carry the borrowed session's own token, made for
+  // this masquerader and this target, and the hour must not be up.
+  const claim = borrowedClaim(payload, requestHeaders, { userId: String(viewer!.id), sid: (viewer as { _sid?: string })._sid })
+  const theirs = Boolean(claim && claim.by === state.by && claim.id === state.as && Date.parse(state.until) > Date.now())
   return (
-    <Bar className={className} stopPath={stopPath} colors={opts.bannerColors}>
+    <Bar className={className} stopPath={stopPath} colors={opts.bannerColors} slot={theirs ? await bannerSlotNode(payload) : null}>
       You’re masquerading as <strong>{name}</strong>
       {email}
       {opts.readOnly ? ', read-only' : ''}. {minutes > 0 ? `Ends in ${minutes} min.` : 'The session has ended.'}
@@ -48,7 +55,7 @@ export async function MasqueradeBanner({ payload, className }: { payload: Payloa
   )
 }
 
-function Bar({ className, stopPath, children, colors }: { className?: string; stopPath: string; children: React.ReactNode; colors?: MasqBannerColors }) {
+function Bar({ className, stopPath, children, colors, slot }: { className?: string; stopPath: string; children: React.ReactNode; colors?: MasqBannerColors; slot?: React.ReactNode }) {
   const css = bannerColorsCss(colors)
   return (
     <>
@@ -75,6 +82,7 @@ function Bar({ className, stopPath, children, colors }: { className?: string; st
       }}
     >
       <span>{children}</span>
+      {slot}
       <ReturnButton stopPath={stopPath} />
     </div>
     </>

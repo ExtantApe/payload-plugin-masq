@@ -54,6 +54,7 @@ export const masqPlugin =
       recheck: options.recheck,
       notice: options.notice,
       loggedHint: options.loggedHint,
+      bannerSlot: options.bannerSlot,
       // Read once, checked and copied. Nothing reads the host's own object again.
       bannerColors: checkedBannerColors(options.bannerColors),
       allowNoTransactions: options.allowNoTransactions ?? false,
@@ -76,6 +77,7 @@ export const masqPlugin =
       const ok = v === undefined || (name === 'loggedHint' && v === false) || isValidText(v)
       if (!ok) throw new Error(`payload-plugin-masq: ${name} must be a non-empty string or a non-empty object of non-empty strings by language code${name === 'loggedHint' ? ' (or false)' : ''}`)
     }
+    if ('bannerSlot' in options && typeof options.bannerSlot !== 'function') throw new Error('payload-plugin-masq: bannerSlot must be a function that returns a React node')
     const components = config.admin?.components ?? {}
     const globals = resolved.readOnly
       ? (config.globals ?? []).map((g) => ({

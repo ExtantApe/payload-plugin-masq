@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+Added: a `bannerSlot` option, a function that returns a React node shown inside the banner, beside the Return
+button, while a masquerade is live. It is called with no arguments, so Masq tells it nothing about either
+account or the session (it runs inside the request, so code of your own can still read the request). It shows
+only to the masquerader: the request must carry the borrowed session's own token, made for this masquerader
+and this target, and the hour must not be up. So not the person viewed, even holding the leftover state cookie
+on a shared computer; not outside a masquerade; and not in the notice that a masquerade is over or no longer
+allowed. The node sits in a box that clips and contains what it draws, so a fixed or very tall node cannot cover
+or push away the Return button, and in an error boundary. If the function throws, rejects or takes longer than one
+second, the banner shows without it, the failure is logged as the word timeout or error (never the host's own
+error name or message), and the Return button works as before. Read-only, the one-hour limit and the audit hooks
+are unchanged. A value that is not a function stops Payload from starting.
+
+Tested: the full suite (270 tests) and the typecheck. New tests cover the node in both banners, no arguments,
+nothing outside a masquerade, nothing for the person viewed (also with a borrowed token beside their own session) or once the hour is up, no slot in the ended
+notice, a function that throws, rejects or hangs, a hostile thrown value and a failing logger, null and false
+answers, the box and the boundary, and the option check. They fail on the old code. Not tested: a host app, a
+real browser (the box's clipping and the boundary catching a node that throws while it renders in the browser),
+and a host function that blocks the thread with a busy loop, which no timer can cut short.
+
 Changed: the hint under the **Masquerade as this user** button on each account page now ends with
 the same logged line as the Masquerade view, under the same rule: the default line only when
 `onStart` is set, the host's `loggedHint` wording when given (picked by the admin's language), and

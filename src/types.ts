@@ -1,4 +1,5 @@
 import type { Payload, PayloadRequest } from 'payload'
+import type React from 'react'
 
 import type { MasqBannerColors } from './contrast.js'
 import type { MasqText } from './text.js'
@@ -105,6 +106,14 @@ export type MasqPluginOptions = {
    */
   loggedHint?: MasqText | false
   /**
+   * A React node of your own shown inside the banner, beside the Return button, while someone is masquerading. It
+   * is called with no arguments, so it is told nothing about either account or the session. It is shown only in
+   * the banner of a live masquerade, never to the person being viewed, outside a masquerade, or in the notice that
+   * a masquerade is over. If it throws, rejects or takes longer than one second, the banner shows without it; the
+   * banner and its Return button never depend on it. Default: none.
+   */
+  bannerSlot?: () => React.ReactNode | Promise<React.ReactNode>
+  /**
    * An extra check run after `canMasquerade` (asked with `phase: 'recheck'`) on every request a borrowed session makes. Only an
    * answer of exactly `true` keeps the session; anything else, a thrown error included, ends it.
    * Use it for rules that don't belong in `canMasquerade`, such as a deny list. Keep it cheap:
@@ -123,8 +132,8 @@ export type MasqPluginOptions = {
   enabled?: boolean
 }
 
-export type ResolvedMasqOptions = Required<Omit<MasqPluginOptions, 'onStart' | 'onStop' | 'startPath' | 'recheck' | 'notice' | 'loggedHint' | 'bannerColors'>> &
-  Pick<MasqPluginOptions, 'onStart' | 'onStop' | 'recheck' | 'notice' | 'loggedHint' | 'bannerColors'> & {
+export type ResolvedMasqOptions = Required<Omit<MasqPluginOptions, 'onStart' | 'onStop' | 'startPath' | 'recheck' | 'notice' | 'loggedHint' | 'bannerColors' | 'bannerSlot'>> &
+  Pick<MasqPluginOptions, 'onStart' | 'onStop' | 'recheck' | 'notice' | 'loggedHint' | 'bannerColors' | 'bannerSlot'> & {
     startPath: string
     apiRoute: string
     adminRoute: string
