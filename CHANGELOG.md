@@ -14,8 +14,8 @@ second, the banner shows without it, the failure is logged as the word timeout o
 error name or message), and the Return button works as before. Read-only, the one-hour limit and the audit hooks
 are unchanged. A value that is not a function stops Payload from starting.
 
-Tested: the full suite (269 tests) and the typecheck. New tests cover the node in both banners, no arguments,
-nothing outside a masquerade, nothing for the person viewed or once the hour is up, no slot in the ended
+Tested: the full suite (270 tests) and the typecheck. New tests cover the node in both banners, no arguments,
+nothing outside a masquerade, nothing for the person viewed (also with a borrowed token beside their own session) or once the hour is up, no slot in the ended
 notice, a function that throws, rejects or hangs, a hostile thrown value and a failing logger, null and false
 answers, the box and the boundary, and the option check. They fail on the old code. Not tested: a host app, a
 real browser (the box's clipping and the boundary catching a node that throws while it renders in the browser),

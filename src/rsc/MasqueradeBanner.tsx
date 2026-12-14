@@ -44,7 +44,7 @@ export async function MasqueradeBanner({ payload, className }: { payload: Payloa
   // The host's node is for the masquerader only. Being signed in as the target is not enough (the target can hold a
   // leftover state cookie on a shared computer): the request must carry the borrowed session's own token, made for
   // this masquerader and this target, and the hour must not be up.
-  const claim = borrowedClaim(payload, requestHeaders)
+  const claim = borrowedClaim(payload, requestHeaders, { userId: String(viewer!.id), sid: (viewer as { _sid?: string })._sid })
   const theirs = Boolean(claim && claim.by === state.by && claim.id === state.as && Date.parse(state.until) > Date.now())
   return (
     <Bar className={className} stopPath={stopPath} colors={opts.bannerColors} slot={theirs ? await bannerSlotNode(payload) : null}>

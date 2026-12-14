@@ -105,8 +105,8 @@ async function html(node: ReactElement | null | Promise<ReactElement | null>): P
 }
 
 /** Renders every Server Component for a browser carrying `jar`, as Payload's admin would call them. */
-async function render(jar: Jar, target: U = member) {
-  next.headers = new Headers({ cookie: cookieHeader(jar) })
+async function render(jar: Jar, target: U = member, extra: Record<string, string> = {}) {
+  next.headers = new Headers({ cookie: cookieHeader(jar), ...extra })
   const { user } = await payload.auth({ headers: next.headers })
   const req = (await createLocalReq({ user: (user ?? undefined) as never }, payload)) as PayloadRequest
   if (!user) req.user = null
@@ -530,6 +530,21 @@ describe('Banner slot', () => {
     expect(out.adminBanner).not.toContain('data-host-note')
     expect(out.banner).toContain('Return to my account')
     expect(calls).toEqual([])
+  })
+
+  it('never shows it to the person viewed who also sends a genuine borrowed token beside their own session', async () => {
+    const calls: number[] = []
+    setSlot(() => (calls.push(1), mark()))
+    const jar = await masquerade(admin2)
+    const own = (await signIn(admin2))['payload-token']!
+    // Their own session signs them in (Payload reads the last payload-token cookie); a genuine borrowed token for
+    // them rides along first.
+    const cookie = `payload-token=${jar['payload-token']!}; payload-token=${own}; ${STATE_COOKIE}=${jar[STATE_COOKIE]!}`
+    const out = await render({}, member, { cookie })
+    expect(out.banner).not.toContain('data-host-note')
+    expect(calls).toEqual([])
+    // And the same request without the extra token, on the borrowed session itself, still shows it.
+    expect((await render(jar, member)).banner).toContain('data-host-note')
   })
 
   it('never shows it once the hour in the state is up, even on the borrowed token', async () => {
