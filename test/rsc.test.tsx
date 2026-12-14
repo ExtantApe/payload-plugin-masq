@@ -519,6 +519,68 @@ describe('Banner slot', () => {
     expect(ended.banner).not.toContain('data-host-note')
   })
 
+  it('never shows it to the person being viewed, who signs in normally with the masquerader leftover state cookie', async () => {
+    const calls: number[] = []
+    setSlot(() => (calls.push(1), mark()))
+    const jar = await masquerade(admin2)
+    // admin2 is the one viewed: their own ordinary session, plus the state cookie left in the browser.
+    const viewed = { 'payload-token': (await signIn(admin2))['payload-token']!, [STATE_COOKIE]: jar[STATE_COOKIE]! }
+    const out = await render(viewed, member)
+    expect(out.banner).not.toContain('data-host-note')
+    expect(out.adminBanner).not.toContain('data-host-note')
+    expect(out.banner).toContain('Return to my account')
+    expect(calls).toEqual([])
+  })
+
+  it('never shows it once the hour in the state is up, even on the borrowed token', async () => {
+    const calls: number[] = []
+    setSlot(() => (calls.push(1), mark()))
+    const jar = await masquerade(admin2)
+    const secret = payload.secret
+    const state = JSON.parse(Buffer.from(jar[STATE_COOKIE]!.split('.')[0]!, 'base64url').toString())
+    const expired = encodeState(secret, { ...state, until: new Date(Date.now() - 3_600_000).toISOString() })
+    const out = await render({ ...jar, [STATE_COOKIE]: expired }, member)
+    expect(out.banner).not.toContain('data-host-note')
+    expect(calls).toEqual([])
+  })
+
+  it('keeps the banner when the thrown value is hostile, and logs only a fixed word', async () => {
+    const errors = vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never)
+    const jar = await masquerade(admin2)
+    try {
+      const hostile = () => {
+        throw Object.defineProperty({}, 'name', {
+          get() {
+            throw new Error('user@example.com')
+          },
+        })
+      }
+      setSlot(hostile)
+      const out = await render(jar, member)
+      expect(out.banner).toContain('Return to my account')
+      setSlot(() => {
+        throw Object.assign(new Error('x'), { name: 'someone@example.com' })
+      })
+      await render(jar, member)
+      expect(JSON.stringify(errors.mock.calls)).not.toContain('example.com')
+      expect(errors.mock.calls.every(([arg]) => ['timeout', 'error'].includes((arg as { reason: string }).reason))).toBe(true)
+      // Even a logger that throws cannot take the banner down.
+      errors.mockImplementation((() => {
+        throw new Error('logger down')
+      }) as never)
+      expect((await render(jar, member)).banner).toContain('Return to my account')
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  it('puts the node in a clipped, contained box so it cannot cover or push away the return button', async () => {
+    setSlot(mark)
+    const banner = (await render(await masquerade(admin2), member)).banner
+    const box = banner.match(/<span data-masq-slot="" style="([^"]*)"/)?.[1] ?? ''
+    for (const part of ['contain:layout paint', 'overflow:hidden', 'max-height', 'isolation:isolate']) expect(box).toContain(part)
+  })
+
   it('keeps the banner and the way back when the host function throws, rejects or hangs', async () => {
     const errors = vi.spyOn(payload.logger, 'error').mockImplementation((() => {}) as never)
     const jar = await masquerade(admin2)

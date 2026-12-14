@@ -4,7 +4,7 @@ Newest first.
 
 ## 2026-12-13: the banner slot (K1297)
 
-Suite: 265 tests, 7 of them new (checked against the old code, where they fail). Sources: the `bannerSlot` option docs and the CHANGELOG entry.
+Suite: 269 tests, 11 of them new (checked against the old code, where they fail). Sources: the `bannerSlot` option docs and the CHANGELOG entry. The first version of this audit claimed the person viewed was covered, but its test used an unrelated user; the reviewer found the gap, and the rows below for the viewed person and the expired hour were added with the fix.
 
 | Promise | Test |
 | --- | --- |
@@ -16,6 +16,10 @@ Suite: 265 tests, 7 of them new (checked against the old code, where they fail).
 | Null and false show nothing | shows nothing for null, false or nothing |
 | The boundary renders nothing once failed, and Return sits outside it | wraps the node in a boundary |
 | A non-function stops start-up | config: bannerSlot option |
+| Never to the person viewed, who signs in normally holding the state cookie | never shows it to the person being viewed |
+| Never once the state's hour is up | never shows it once the hour in the state is up |
+| A hostile thrown value or a failing logger cannot take the banner down; only a fixed word is logged | keeps the banner when the thrown value is hostile |
+| The node sits in a clipped, contained box | puts the node in a clipped, contained box |
 
 Gaps skipped: the boundary catching a node that throws while rendering in a real browser (needs a browser; the boundary's own state logic is tested). Not covered: a host app.
 
