@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.10
 
 Added: a `bannerSlot` option, a function that returns a React node shown inside the banner, beside the Return
 button, while a masquerade is live. It is called with no arguments, so Masq tells it nothing about either
